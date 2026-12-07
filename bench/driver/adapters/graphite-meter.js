@@ -33,7 +33,7 @@ export async function run(page, url, deadline, options = {}) {
   // A press before the page has checked its connection path is ignored, so press until the run leaves idle.
   await until(page, START, deadline);
   await until(page, `document.querySelector("#console")?.dataset.phase !== "idle" || (${START} && false)`, deadline);
-  await until(page, `["complete", "aborted", "error"].includes(document.querySelector("#console")?.dataset.phase)`, deadline);
+  await until(page, `["complete", "aborted", "error"].includes(document.querySelector("#console")?.dataset.phase)`, deadline, { toolTimeout: true });
   const record = await until(page, readLatest(startedAt), deadline);
   const result = record.result;
   const latency = result.latencyByStage ?? {};

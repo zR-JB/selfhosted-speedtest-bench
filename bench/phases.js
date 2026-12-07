@@ -18,7 +18,7 @@ const entry = (tool) => pins.tools[tool] ?? pins.clients?.[tool];
 const name = (run) => {
   const tool = entry(run.tool);
   if (process.env.SB_SCENARIOS && run.tool.startsWith("graphite-meter")) {
-    return tool.name.replace(/^(Graphite Meter terminal client|Graphite Meter)/,
+    return tool.name.replace(/^(Graphite Meter terminal client|Graphite Meter Terminal|Graphite Meter)/,
       run.browser ? "Graphite Meter Browser" : "Graphite Meter Terminal");
   }
   return tool.name;

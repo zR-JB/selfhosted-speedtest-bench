@@ -6,6 +6,7 @@ import test from "node:test";
 import { analyse } from "./reference.js";
 import { quantile, readResults } from "./results.js";
 import { serverPhases } from "./testbed.js";
+import { ToolTimeoutError, until } from "./driver/wait.js";
 
 test("quantile computes exact inclusive quartiles and handles empty input", () => {
   assert.equal(quantile([], 0.5), null);
@@ -117,4 +118,11 @@ test("reference.analyse computes FIFO queue delay and skips unshaped scenarios",
   assert.equal(res.up.loadedSamples, 2);
   assert.ok(Math.abs(res.up.medianQueueMs - 200) < 1e-6);
   assert.ok(Math.abs(res.up.medianOwnLinkMbit - 30) < 1e-6);
+});
+
+test("driver wait.until distinguishes ToolTimeoutError from harness errors", async () => {
+  const fakePage = { evaluate: async () => false };
+  const past = Date.now() - 1;
+  await assert.rejects(() => until(fakePage, "false", past), (err) => !(err instanceof ToolTimeoutError));
+  await assert.rejects(() => until(fakePage, "false", past, { toolTimeout: true }), ToolTimeoutError);
 });

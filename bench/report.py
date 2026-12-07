@@ -426,6 +426,14 @@ charts.render_hardware_chart(
     rate=rate,
     jobs=jobs,
 )
+charts.render_paths_chart(
+    report / "chart-paths",
+    report_date=report_date,
+    vm_count=vm_count,
+    measure=measure,
+    rate=rate,
+    idle_delta=idle_delta,
+)
 
 
 def group_leaders(values, digits, preference):
@@ -945,7 +953,13 @@ overview = f"""## Latest GitHub runner results
 
 [1 Gbit/s transports]({report}/{case_link(PLAIN)}) · [10 Gbit/s transports]({report}/{case_link(FAST)}) · [Reverse proxy]({report}/{case_link("proxy-1000")})
 
-### 5. Runner hardware & kernel split
+### 5. Additional paths & idle latency
+
+{picture_figure("chart-paths", "1 Gbit/s 0.1% loss, 100 Mbit/s competing traffic, 1 Gbit/s behind nginx, and paired idle latency vs ICMP across 20, 40, and 160 ms paths.")}
+
+[0.1% loss]({report}/{case_link("loss-1000")}) · [Competing traffic]({report}/{case_link("compete-100")}) · [Behind nginx]({report}/{case_link("proxy-1000")}) · [Idle latency vs ICMP]({report}/#idle-latency-against-icmp)
+
+### 6. Runner hardware & kernel split
 
 {picture_figure("chart-hardware", "Per-VM unshaped native upload grouped by GitHub runner CPU and cloud kernel, alongside paired per-VM Graphite Meter Terminal minus iperf3 differences.")}
 

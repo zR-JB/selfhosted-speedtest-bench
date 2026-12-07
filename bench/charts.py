@@ -27,6 +27,8 @@ REFERENCE = ("iperf3", None)
 PLAIN = "accuracy-1000"
 FAST = "accuracy-10000"
 LOSS = "loss-100"
+LOSS_1G = "loss-1000"
+COMPETE = "compete-100"
 LONG = "long-300"
 PROXY = "proxy-1000"
 FIFO = "bufferbloat-300-30"
@@ -1319,7 +1321,213 @@ def render_hardware_chart(out_stem, *, report_date, vm_count, by_vm, paired_vms,
 
 
 # ---------------------------------------------------------------------------
-# 6. Auto-Extending 6-Panel Historic Trends (Complete Rosters, Gap-Safe, Release-Preserving Ticks)
+# 6. Additional Paths & Idle Latency (0.1% Loss, Competing, Proxy, Idle RTT)
+# ---------------------------------------------------------------------------
+
+def render_paths_chart(out_stem, *, report_date, vm_count, measure, rate, idle_delta):
+    """4-card chart for 1G 0.1% loss, competing traffic, behind nginx, and idle latency vs ICMP."""
+    roster_chr_nat = [
+        ("GM · Chr", ("graphite-meter", "chrome")),
+        ("OST · Chr", ("openspeedtest", "chrome")),
+        ("LS Go · Chr", ("librespeed-go", "chrome")),
+        ("LS Rust · Chr", ("librespeed-rust", "chrome")),
+        ("LS PHP · Chr", ("librespeed", "chrome")),
+        ("GM Terminal", ("graphite-meter-client", None)),
+        ("LS CLI", ("librespeed-cli", None)),
+        ("iperf3 (ref)", REFERENCE),
+    ]
+    roster_proxy = [
+        ("GM · Chr", ("graphite-meter", "chrome")),
+        ("GM · FF", ("graphite-meter", "firefox")),
+        ("OST · Chr", ("openspeedtest", "chrome")),
+        ("OST · FF", ("openspeedtest", "firefox")),
+        ("LS Go · Chr", ("librespeed-go", "chrome")),
+        ("LS Rust · Chr", ("librespeed-rust", "chrome")),
+        ("LS PHP · Chr", ("librespeed", "chrome")),
+        ("iperf3 (ref)", REFERENCE),
+    ]
+    roster_idle = [
+        ("GM · Chr", ("graphite-meter", "chrome")),
+        ("GM · FF", ("graphite-meter", "firefox")),
+        ("OST · Chr", ("openspeedtest", "chrome")),
+        ("OST · FF", ("openspeedtest", "firefox")),
+        ("LS Go · Chr", ("librespeed-go", "chrome")),
+        ("LS Rust · Chr", ("librespeed-rust", "chrome")),
+        ("LS PHP · Chr", ("librespeed", "chrome")),
+        ("GM Terminal", ("graphite-meter-client", None)),
+        ("LS CLI", ("librespeed-cli", None)),
+    ]
+
+    for theme in THEMES:
+        fh = 9.05
+        fig, t = _new_fig(fh, theme)
+        _draw_banner(
+            fig,
+            f"ADDITIONAL PATHS & IDLE LATENCY · {vm_count} VMs · {report_date}",
+            "0.1% Loss, Competing Traffic, Behind nginx & Idle RTT vs ICMP",
+            t,
+        )
+
+        # Row 1: 0.1% Loss (1 Gbit/s) & Competing Traffic (100 Mbit/s)
+        c1_h = 3.92
+        c1_y = fh - 0.80 - c1_h
+        for x_c, sc_id, ctitle, leg in [
+            (0.020, LOSS_1G, "1. 1 Gbit/s · 0.1% Loss (Chrome & Native)",
+             [("Download", t["dl"], "bar"), ("Upload", t["ul"], "bar")]),
+            (0.510, COMPETE, "2. 100 Mbit/s · Competing Traffic",
+             [("Download", t["dl"], "bar"), ("Upload", t["ul"], "bar")]),
+        ]:
+            _draw_card(fig, x_c, c1_y, 0.470, c1_h, t, title=ctitle, direction="Higher →", legend=leg)
+            axc = _add_ax(fig, x_c + 0.135, c1_y + 0.52, 0.315, c1_h - 1.20, t, "x")
+            data = []
+            for lbl, cl in roster_chr_nat:
+                dv = measure(sc_id, cl, rate(DOWNLOAD))
+                uv = measure(sc_id, cl, rate(UPLOAD))
+                if dv or uv:
+                    data.append((lbl, median(dv) if dv else None, median(uv) if uv else None))
+            yc = np.arange(len(data))
+            all_h = [v for _, dv, uv in data for v in (dv, uv) if v is not None]
+            mx = max(all_h) if all_h else 1.0
+            def _best_in(rng, col_idx):
+                vals = [data[k][col_idx] for k in rng if k < len(data) and data[k][col_idx] is not None]
+                return max(vals) if vals else None
+            br_cut = sum(1 for lbl, _, _ in data if "Chr" in lbl or "FF" in lbl)
+            best_d_br, best_u_br = _best_in(range(0, br_cut), 1), _best_in(range(0, br_cut), 2)
+            best_d_na, best_u_na = _best_in(range(br_cut, len(data)), 1), _best_in(range(br_cut, len(data)), 2)
+            for i, (_, dv, uv) in enumerate(data):
+                bd = best_d_br if i < br_cut else best_d_na
+                bu = best_u_br if i < br_cut else best_u_na
+                if dv is not None:
+                    is_bd = bd is not None and abs(dv - bd) < 1e-9
+                    axc.barh(i - 0.19, dv, height=0.34, color=t["dl"], alpha=0.92 if is_bd else 0.78, zorder=3)
+                    axc.text(dv + mx * 0.024, i - 0.19, f"{dv:.1f}", va="center", ha="left",
+                             fontsize=8.2, family="DejaVu Sans Mono", color=t["dl_txt"],
+                             weight="bold" if is_bd else "normal", zorder=5)
+                if uv is not None:
+                    is_bu = bu is not None and abs(uv - bu) < 1e-9
+                    axc.barh(i + 0.19, uv, height=0.34, color=t["ul"], alpha=0.92 if is_bu else 0.78, zorder=3)
+                    axc.text(uv + mx * 0.024, i + 0.19, f"{uv:.1f}", va="center", ha="left",
+                             fontsize=8.2, family="DejaVu Sans Mono", color=t["ul_txt"],
+                             weight="bold" if is_bu else "normal", zorder=5)
+            if 0 < br_cut < len(data):
+                axc.axhline(br_cut - 0.5, color=t["divider"], linestyle=":", linewidth=0.9)
+            axc.set_yticks(yc)
+            axc.set_yticklabels([x[0] for x in data], fontsize=8.5, color=t["text"])
+            axc.invert_yaxis()
+            axc.set_xlim(0, mx * 1.30)
+            axc.set_xlabel("Throughput (Mbit/s)", fontsize=8.4, color=t["muted"], labelpad=3)
+
+        # Row 2: Behind nginx (1 Gbit/s) & Idle Latency vs ICMP (20 / 40 / 160 ms)
+        c2_h = 3.92
+        c2_y = 0.22
+        _draw_card(
+            fig, 0.020, c2_y, 0.470, c2_h, t,
+            title="3. 1 Gbit/s · Behind nginx (Reverse Proxy)",
+            direction="Higher →",
+            legend=[("Download", t["dl"], "bar"), ("Upload", t["ul"], "bar"),
+                    ("956.3M TCP max", t["muted"], "dashed")],
+            footer="Browser tools proxied through nginx; iperf3 runs direct on the same link.",
+        )
+        ax3 = _add_ax(fig, 0.155, c2_y + 0.76, 0.315, c2_h - 1.46, t, "x")
+        pdata = []
+        for lbl, cl in roster_proxy:
+            dv = measure(PROXY, cl, rate(DOWNLOAD))
+            uv = measure(PROXY, cl, rate(UPLOAD))
+            if dv or uv:
+                pdata.append((lbl, median(dv) if dv else None, median(uv) if uv else None))
+        yp = np.arange(len(pdata))
+        all_p = [v for _, dv, uv in pdata for v in (dv, uv) if v is not None]
+        mxp = max([*(all_p or [1.0]), 956.3])
+        p_br_cut = sum(1 for lbl, _, _ in pdata if "iperf3" not in lbl)
+        p_best_d = max((pdata[k][1] for k in range(p_br_cut) if pdata[k][1] is not None), default=None)
+        p_best_u = max((pdata[k][2] for k in range(p_br_cut) if pdata[k][2] is not None), default=None)
+        lb_box = dict(facecolor=t["card"], edgecolor="none", pad=0.4, alpha=0.86)
+        for i, (_, dv, uv) in enumerate(pdata):
+            is_ref = i >= p_br_cut
+            if dv is not None:
+                is_bd = not is_ref and p_best_d is not None and abs(dv - p_best_d) < 1e-9
+                ax3.barh(i - 0.19, dv, height=0.34, color=t["dl"], alpha=0.92 if is_bd else 0.78, zorder=3)
+                ax3.text(dv + mxp * 0.022, i - 0.19, f"{dv:.1f}", va="center", ha="left",
+                         fontsize=8.1, family="DejaVu Sans Mono", color=t["dl_txt"],
+                         weight="bold" if is_bd else "normal", bbox=lb_box, zorder=5)
+            if uv is not None:
+                is_bu = not is_ref and p_best_u is not None and abs(uv - p_best_u) < 1e-9
+                ax3.barh(i + 0.19, uv, height=0.34, color=t["ul"], alpha=0.92 if is_bu else 0.78, zorder=3)
+                ax3.text(uv + mxp * 0.022, i + 0.19, f"{uv:.1f}", va="center", ha="left",
+                         fontsize=8.1, family="DejaVu Sans Mono", color=t["ul_txt"],
+                         weight="bold" if is_bu else "normal", bbox=lb_box, zorder=5)
+        ax3.axvline(956.3, color=t["muted"], linestyle="--", linewidth=1.1, zorder=1)
+        if 0 < p_br_cut < len(pdata):
+            ax3.axhline(p_br_cut - 0.5, color=t["divider"], linestyle=":", linewidth=0.9)
+        ax3.set_yticks(yp)
+        ax3.set_yticklabels([x[0] for x in pdata], fontsize=8.4, color=t["text"])
+        ax3.invert_yaxis()
+        ax3.set_xlim(0, mxp * 1.26)
+        ax3.set_xlabel("Throughput (Mbit/s)", fontsize=8.4, color=t["muted"], labelpad=3)
+
+        # Card 4: Idle Latency vs ICMP across 20 / 40 / 160 ms paths
+        _draw_card(
+            fig, 0.510, c2_y, 0.470, c2_h, t,
+            title="4. Idle Latency vs ICMP",
+            direction="← Closer to 0 ms →",
+            legend=[("20 ms", t["dl"], "dot"), ("40 ms", t["ul"], "diamond"),
+                    ("160 ms", t["good"], "triangle"), ("0 = ICMP min", t["muted"], "dashed")],
+            footer="Paired median App − min(10 ICMP pings). Right col: 20 / 40 / 160 ms.",
+        )
+        ax4 = _add_ax(fig, 0.628, c2_y + 0.76, 0.188, c2_h - 1.46, t, "x")
+        irows = []
+        for lbl, cl in roster_idle:
+            v20 = measure(PLAIN, cl, idle_delta)
+            v40 = measure(LOSS, cl, idle_delta)
+            v160 = measure(LONG, cl, idle_delta)
+            if v20 or v40 or v160:
+                irows.append((
+                    lbl,
+                    median(v20) if v20 else None,
+                    median(v40) if v40 else None,
+                    median(v160) if v160 else None,
+                ))
+        yi = np.arange(len(irows))
+        bl4 = matplotlib.transforms.blended_transform_factory(fig.transFigure, ax4.transData)
+        ax4.axvline(0.0, color=t["muted"], linestyle="--", linewidth=1.1, zorder=1)
+        ax4.text(0.968, -0.76, "20 / 40 / 160", transform=bl4, ha="right", va="bottom",
+                 fontsize=7.6, family="DejaVu Sans Mono", color=t["muted"], weight="bold")
+        all_i = [0.0]
+        nat_cut = sum(1 for lbl, *_ in irows if "Chr" in lbl or "FF" in lbl)
+        for i, (_, m20, m40, m160) in enumerate(irows):
+            for val, dy, col, mk, sz in [
+                (m20, -0.15, t["dl"], "o", 38),
+                (m40, 0.0, t["ul"], "D", 32),
+                (m160, 0.15, t["good"], "^", 38),
+            ]:
+                if val is not None:
+                    all_i.append(val)
+                    ax4.scatter(val, i + dy, color=col, marker=mk, s=sz,
+                                edgecolor=t["card"], linewidth=0.6, zorder=4)
+            def _f(v):
+                if v is None:
+                    return "—"
+                r = round(v, 1)
+                return "+0.0" if r == 0 else f"{r:+.1f}"
+            ax4.text(0.968, i, f"{_f(m20)} / {_f(m40)} / {_f(m160)}", transform=bl4, ha="right", va="center",
+                     fontsize=7.5, family="DejaVu Sans Mono", color=t["text"])
+        if 0 < nat_cut < len(irows):
+            ax4.axhline(nat_cut - 0.5, color=t["divider"], linestyle=":", linewidth=0.9)
+        ax4.set_yticks(yi)
+        ax4.set_yticklabels([r[0] for r in irows], fontsize=8.3, color=t["text"])
+        ax4.set_ylim(len(irows) - 0.35, -0.78)
+        lo_i = min(min(all_i) - 0.4, -0.5)
+        hi_i = max(max(all_i) + 0.5, 2.0)
+        ax4.set_xlim(lo_i, hi_i)
+        ax4.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+g}" if v else "0"))
+        ax4.set_xlabel("App − ICMP idle RTT (ms)", fontsize=8.4, color=t["muted"], labelpad=3)
+
+        fig.savefig(f"{out_stem}-{theme}.png", dpi=185, facecolor=t["bg"])
+        plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# 7. Auto-Extending 6-Panel Historic Trends (Complete Rosters, Gap-Safe, Release-Preserving Ticks)
 # ---------------------------------------------------------------------------
 
 def _load_ci_run_directory(run_dir):

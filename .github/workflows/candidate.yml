@@ -180,7 +180,8 @@ jobs:
           SCENARIOS: ${{ inputs.scenarios }}
           REPS: ${{ inputs.reps }}
         run: >-
-          node bench/run.js --scenarios "$SCENARIOS" --tools "$TOOLS" --reps "$REPS" --strict
+          node bench/run.js --scenarios "$SCENARIOS" --tools "$TOOLS" --reps "$REPS"
+          --strict --require-complete graphite-meter
           --seed "$(( (GITHUB_RUN_ID * 100 + ${{ matrix.job }}) % 1000000000 ))"
           --out "$PWD/results/job-${{ matrix.job }}"
       - uses: actions/upload-artifact@v5
@@ -190,8 +191,8 @@ jobs:
           path: results/job-${{ matrix.job }}
 
   summary:
-    needs: compare
-    if: always()
+    needs: [build, compare]
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
