@@ -15,66 +15,68 @@ measurements and generated configs while GitHub retains the artifacts. Correctio
 
 ## Latest GitHub runner results
 
-**02.12.2026** · **5,488/5,490** retained runs completed across **15 runner jobs** (0 runs excluded by the busy-host rule). The 25 and 40 Gbit/s shaped scenarios are skipped on these 4-vCPU runners. They require 8+ CPUs. Each chart plots the median across VMs after reducing each VM’s retained passes to its own median; whiskers and bands show the middle 50% (IQR) across VMs.
+**07.12.2026** · **5,483/5,490** retained runs completed across **15 runner jobs** (0 runs excluded by the busy-host rule). The 25 and 40 Gbit/s shaped scenarios are skipped on these 4-vCPU runners. They require 8+ CPUs. Each chart plots the median across VMs after reducing each VM’s retained passes to its own median; whiskers and bands show the middle 50% (IQR) across VMs.
 
-[Full report and tested versions](results/2026-12-02-ci-run-46830451132) · [Benchmark source](https://github.com/zR-JB/selfhosted-speedtest-bench/tree/fbfa61091f424783b2f45201592ffb7e8b4d2a0c) · [Workflow run and raw artifacts](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/46830451132) · [Previous report](results/2026-11-22-ci-run-45042843187)
+[Full report and tested versions](results/2026-12-07-ci-run-47782372448) · [Benchmark source](https://github.com/zR-JB/selfhosted-speedtest-bench/tree/c36e8457212a321f66fc50603286a35dc3c8ed3b) · [Workflow run and raw artifacts](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/47782372448) · [Previous report](results/2026-12-02-ci-run-46830451132)
 
-- **10 Gbit/s & hard links (default plotted clients):** Chrome download medians reach **9.28–9.56 Gbit/s** (`9.56 Gbit/s` link), while upload medians stop at **3.53–3.98 Gbit/s** in Chrome and **4.24–5.62 Gbit/s** in Firefox with wide VM-to-VM spread. On 1% packet loss among plotted Chrome rows, Graphite Meter Browser · Chrome leads download (**19.8 Mbit/s**) and OpenSpeedTest · Chrome leads upload (**22.2 Mbit/s**); on 160 ms RTT Chrome upload, OpenSpeedTest · Chrome leads at **274.7 Mbit/s**.
+- **10 Gbit/s & hard links (default plotted clients):** Chrome download medians reach **9.43–9.56 Gbit/s** (`9.56 Gbit/s` link), while upload medians stop at **3.81–4.97 Gbit/s** in Chrome and **5.01–6.18 Gbit/s** in Firefox with wide VM-to-VM spread. On 1% packet loss among plotted Chrome rows, Graphite Meter Browser · Chrome leads download (**19.5 Mbit/s**) and OpenSpeedTest · Chrome leads upload (**21.8 Mbit/s**); on 160 ms RTT Chrome upload, OpenSpeedTest · Chrome leads at **275.9 Mbit/s**.
 - **Unshaped native runner split:** Pooled medians hide a runner-hardware reversal — Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs** after matching passes. The split was 6/6 on AWS-kernel VMs, 9/9 on Azure-kernel VMs.
-- **Server resource trade-offs (1 Gbit/s):** OpenSpeedTest · Chrome uses the lowest Chrome server CPU per GB on download (**0.188 s/GB**) and Graphite Meter Browser · Chrome on upload (**0.626 s/GB**), and Graphite Meter Terminal uses the lowest server CPU during native upload (**0.874 s/GB** at 956 Mbit/s), while LibreSpeed Rust backend · Chrome uses the lowest peak server RAM with Chrome (**22.6 MB** direct vs 28.8–77.8 MB for other Chrome servers; behind nginx, Graphite Meter Browser · Chrome uses the lowest sum of server + nginx peaks at **48.0 MB** vs 218–622 MB).
+- **Server resource trade-offs (1 Gbit/s):** Graphite Meter Browser · Chrome uses the lowest Chrome server CPU per GB on both download (**0.166 s/GB**) and upload (**0.490 s/GB**), and Graphite Meter Terminal uses the lowest server CPU during native upload (**0.210 s/GB** at 957 Mbit/s), while LibreSpeed Rust backend · Chrome uses the lowest peak server RAM with Chrome (**22.5 MB** direct vs 29.5–78.4 MB for other Chrome servers; behind nginx, Graphite Meter Browser · Chrome uses the lowest sum of server + nginx peaks at **37.6 MB** vs 218–622 MB).
 
 ### 1. High-speed throughput (10 Gbit/s & Unshaped)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-02-ci-run-46830451132/chart-throughput-dark.png">
-  <img src="results/2026-12-02-ci-run-46830451132/chart-throughput-light.png" alt="10 Gbit/s shaped and unshaped throughput with VM IQR whiskers across all default native, Chrome, and Firefox clients and iperf3." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-07-ci-run-47782372448/chart-throughput-dark.png">
+  <img src="results/2026-12-07-ci-run-47782372448/chart-throughput-light.png" alt="10 Gbit/s shaped and unshaped throughput with VM IQR whiskers across all default native, Chrome, and Firefox clients and iperf3." width="100%">
 </picture>
 
 10 Gbit/s shaped links use 2 ms RTT with offloads on (`9.56 Gbit/s` modeled TCP payload ceiling); unshaped runs remove rate limits on 4-vCPU runners (1 server / 2 client / 1 shaper).
-[Shaped summary](results/2026-12-02-ci-run-46830451132/#shaped-throughput) · [10 Gbit/s spread](results/2026-12-02-ci-run-46830451132/#10-gbits-upload-spread) · [Unshaped tables](results/2026-12-02-ci-run-46830451132/#unshaped-throughput-and-client-cpu)
+[Shaped summary](results/2026-12-07-ci-run-47782372448/#shaped-throughput) · [10 Gbit/s spread](results/2026-12-07-ci-run-47782372448/#10-gbits-upload-spread) · [Unshaped tables](results/2026-12-07-ci-run-47782372448/#unshaped-throughput-and-client-cpu)
 
 ### 2. Accuracy, hard links & latency
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-02-ci-run-46830451132/chart-accuracy-dark.png">
-  <img src="results/2026-12-02-ci-run-46830451132/chart-accuracy-light.png" alt="1 Gbit/s upload agreement vs same-pass iperf3, 1% loss and 160 ms high-BDP throughput, 30 Mbit/s FIFO upload counter dot plot, and paired Graphite Meter loaded RTT vs FIFO queue estimate." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-07-ci-run-47782372448/chart-accuracy-dark.png">
+  <img src="results/2026-12-07-ci-run-47782372448/chart-accuracy-light.png" alt="1 Gbit/s upload agreement vs same-pass iperf3, 1% loss and 160 ms high-BDP throughput, 30 Mbit/s FIFO upload counter dot plot, and paired Graphite Meter loaded RTT vs FIFO queue estimate." width="100%">
 </picture>
 
-On the 30 Mbit/s FIFO path, OpenSpeedTest’s reported upload exceeded the matched iperf3 receiver rate in **30/30 Chrome** and **29/30 Firefox** passes. Matched FIFO passes ran a median of 2.5 minutes apart (maximum 6.3, n=60).
-[1 Gbit/s agreement](results/2026-12-02-ci-run-46830451132/#matched-1-gbits-agreement) · [Upload counter checks](results/2026-12-02-ci-run-46830451132/#upload-counter-checks) · [Idle & FIFO latency](results/2026-12-02-ci-run-46830451132/#idle-latency-against-icmp)
+On the 30 Mbit/s FIFO path, OpenSpeedTest’s reported upload exceeded the matched iperf3 receiver rate in **29/30 Chrome** and **30/30 Firefox** passes. Matched FIFO passes ran a median of 2.6 minutes apart (maximum 7.1, n=60).
+[1 Gbit/s agreement](results/2026-12-07-ci-run-47782372448/#matched-1-gbits-agreement) · [Upload counter checks](results/2026-12-07-ci-run-47782372448/#upload-counter-checks) · [Idle & FIFO latency](results/2026-12-07-ci-run-47782372448/#idle-latency-against-icmp)
 
 ### 3. Server & client resource efficiency
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-02-ci-run-46830451132/chart-resources-dark.png">
-  <img src="results/2026-12-02-ci-run-46830451132/chart-resources-light.png" alt="Split 1 Gbit/s server download and upload CPU, unshaped total server CPU per GB, deployment-faceted peak server memory with achieved rates, and grouped client-side CPU efficiency." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-07-ci-run-47782372448/chart-resources-dark.png">
+  <img src="results/2026-12-07-ci-run-47782372448/chart-resources-light.png" alt="Split 1 Gbit/s server download and upload CPU, unshaped total server CPU per GB, deployment-faceted peak server memory with achieved rates, and grouped client-side CPU efficiency." width="100%">
 </picture>
 
 Server CPU is container CPU time per decimal GB of server-interface traffic during each phase (counting both directions), or total container CPU per shaper GB on unshaped. Peak memory is per-run container memory.peak in decimal MB. Client CPU divides browser process-tree CPU (browser rows) or container cgroup CPU (native rows) by shaper GB.
-[Full resource tables](results/2026-12-02-ci-run-46830451132/#server-resources-at-1-gbits) · [All server CPU phases](results/2026-12-02-ci-run-46830451132/server-cpu.md) · [Without-loaded-latency delta](results/2026-12-02-ci-run-46830451132/#graphite-meter-without-loaded-latency)
+
+**Run durations & early stopping (1 Gbit/s medians, down / up):** Each tool runs with its own default duration. Graphite Meter Browser and LibreSpeed stop transfer stages early once throughput stabilizes, while OpenSpeedTest and the native CLI clients run their full fixed windows; early stopping lowers total server CPU and bytes moved per test, while `s/GB` normalizes CPU per gigabyte over each tool’s active transfer phase. Measured 1 Gbit/s phase durations in this run: Graphite Meter Browser **5.2 / 5.3 s** (Chrome) and **11.3 / 6.4 s** (Firefox), LibreSpeed (Chrome) **7.0 / 8.5 s**, OpenSpeedTest (Chrome) **14.8 / 12.3 s**, Graphite Meter Terminal **11.4 / 11.6 s**, LibreSpeed CLI **15.7 / 15.1 s**, and iperf3 **12.1 / 12.1 s**.
+[Full resource tables](results/2026-12-07-ci-run-47782372448/#server-resources-at-1-gbits) · [All server CPU phases](results/2026-12-07-ci-run-47782372448/server-cpu.md) · [Without-loaded-latency delta](results/2026-12-07-ci-run-47782372448/#graphite-meter-without-loaded-latency)
 
 ### 4. Protocol & transport scaling
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-02-ci-run-46830451132/chart-transports-dark.png">
-  <img src="results/2026-12-02-ci-run-46830451132/chart-transports-light.png" alt="HTTP/1.1 vs HTTP/2 vs HTTP/3 vs WebTransport throughput in Chrome (10 Gbit/s) and native terminal clients (separate 10 Gbit/s and unshaped scales)." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-07-ci-run-47782372448/chart-transports-dark.png">
+  <img src="results/2026-12-07-ci-run-47782372448/chart-transports-light.png" alt="HTTP/1.1 vs HTTP/2 vs HTTP/3 vs WebTransport throughput in Chrome (10 Gbit/s) and native terminal clients (separate 10 Gbit/s and unshaped scales)." width="100%">
 </picture>
 
-[1 Gbit/s transports](results/2026-12-02-ci-run-46830451132/#11-gbits-20-ms-rtt-fq_codel) · [10 Gbit/s transports](results/2026-12-02-ci-run-46830451132/#1010-gbits-2-ms-rtt-fq_codel-offloads-on) · [Reverse proxy](results/2026-12-02-ci-run-46830451132/#11-gbits-20-ms-rtt-fq_codel-behind-nginx)
+[1 Gbit/s transports](results/2026-12-07-ci-run-47782372448/#11-gbits-20-ms-rtt-fq_codel) · [10 Gbit/s transports](results/2026-12-07-ci-run-47782372448/#1010-gbits-2-ms-rtt-fq_codel-offloads-on) · [Reverse proxy](results/2026-12-07-ci-run-47782372448/#11-gbits-20-ms-rtt-fq_codel-behind-nginx)
 
 ### 5. Runner hardware & kernel split
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-02-ci-run-46830451132/chart-hardware-dark.png">
-  <img src="results/2026-12-02-ci-run-46830451132/chart-hardware-light.png" alt="Per-VM unshaped native upload grouped by GitHub runner CPU and cloud kernel, alongside paired per-VM Graphite Meter Terminal minus iperf3 differences." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-07-ci-run-47782372448/chart-hardware-dark.png">
+  <img src="results/2026-12-07-ci-run-47782372448/chart-hardware-light.png" alt="Per-VM unshaped native upload grouped by GitHub runner CPU and cloud kernel, alongside paired per-VM Graphite Meter Terminal minus iperf3 differences." width="100%">
 </picture>
 
-Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs** after matching passes. The split was 6/6 on AWS-kernel VMs, 9/9 on Azure-kernel VMs. [Hardware breakdown](results/2026-12-02-ci-run-46830451132/#unshaped-native-upload-by-runner-hardware) · [All pooled pass tables](results/2026-12-02-ci-run-46830451132/#pooled-pass-tables)
+Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs** after matching passes. The split was 6/6 on AWS-kernel VMs, 9/9 on Azure-kernel VMs. [Hardware breakdown](results/2026-12-07-ci-run-47782372448/#unshaped-native-upload-by-runner-hardware) · [All pooled pass tables](results/2026-12-07-ci-run-47782372448/#pooled-pass-tables)
 
 <!-- historic-trends-start -->
 ## Historic trends
 
-Automatically updated after every full 15-job GitHub runner campaign (**10 campaigns** from **18.10.2026** to **02.12.2026**). Each point is the campaign median of VM medians; vertical ticks show the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions.
+Automatically updated after every full 15-job GitHub runner campaign (**11 campaigns** from **18.10.2026** to **07.12.2026**). Each point is the campaign median of VM medians; vertical ticks show the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/history-trends-dark.png">
