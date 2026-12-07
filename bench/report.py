@@ -212,6 +212,13 @@ def phase_cpu(direction):
     return per_gb
 
 
+def phase_seconds(direction):
+    def duration(row):
+        ms = row["serverPhases"][direction].get("milliseconds")
+        return ms / 1000 if ms is not None else None
+    return duration
+
+
 def peak_memory(row):
     peak = row.get("serverMemoryPeakBytes")
     return peak / 1e6 if peak is not None else None
@@ -473,9 +480,11 @@ resource_rows = [[client_name(client), rate_pair(PLAIN, client, 1, 1),
 resource_table = table(resource_headers, resource_rows)
 
 absolute_cpu = table(
-    ["Tool or client", "Download (CPU s)", "Upload (CPU s)", "Test total (CPU s)"],
-    [[client_name(client), *(latest_value(PLAIN, client, lambda row: row["serverPhases"][direction].get("cpuSeconds"), 2)
-                             for direction in ("down", "up")),
+    ["Tool or client", "Down / up time (s)", "Download (CPU s)", "Upload (CPU s)", "Test total (CPU s)"],
+    [[client_name(client),
+      " / ".join(latest_value(PLAIN, client, phase_seconds(direction), 1) for direction in ("down", "up")),
+      *(latest_value(PLAIN, client, lambda row, d=direction: row["serverPhases"][d].get("cpuSeconds"), 2)
+        for direction in ("down", "up")),
       latest_value(PLAIN, client, total_server_cpu, 2)]
      for client in [*CLIENTS, *FIREFOX]],
 )
@@ -617,9 +626,42 @@ resource_method = (
         else "Client CPU measures the browser process tree per shaper GB; native client cgroup CPU was not yet collected in this run."
     )
 )
+
+
+def duration_pair(scenario, client):
+    down = latest_value(scenario, client, phase_seconds("down"), 1)
+    up = latest_value(scenario, client, phase_seconds("up"), 1)
+    return f"{down} / {up} s" if down != "—" and up != "—" else None
+
+
 gm_browser = ("graphite-meter", "chrome")
+gm_firefox = ("graphite-meter", "firefox")
+ls_browser = ("librespeed", "chrome")
 gm_terminal = ("graphite-meter-client", None)
 ls_terminal = ("librespeed-cli", None)
+duration_parts = []
+if (gm_chr_t := duration_pair(PLAIN, gm_browser)) and (gm_ff_t := duration_pair(PLAIN, gm_firefox)):
+    duration_parts.append(f"Graphite Meter Browser **{gm_chr_t}** (Chrome) and **{gm_ff_t}** (Firefox)")
+elif gm_chr_t:
+    duration_parts.append(f"Graphite Meter Browser **{gm_chr_t}** (Chrome)")
+for label, client in (
+    ("LibreSpeed (Chrome)", ls_browser),
+    ("OpenSpeedTest (Chrome)", ost[0]),
+    ("Graphite Meter Terminal", gm_terminal),
+    ("LibreSpeed CLI", ls_terminal),
+    ("iperf3", REFERENCE),
+):
+    if pair := duration_pair(PLAIN, client):
+        duration_parts.append(f"{label} **{pair}**")
+if duration_parts:
+    listed = ", ".join(duration_parts[:-1]) + f", and {duration_parts[-1]}" if len(duration_parts) > 1 else duration_parts[0]
+    resource_method += (
+        "\n\n**Run durations & early stopping (1 Gbit/s medians, down / up):** "
+        "Each tool runs with its own default duration. Graphite Meter Browser and LibreSpeed stop transfer stages early "
+        "once throughput stabilizes, while OpenSpeedTest and the native CLI clients run their full fixed windows; early "
+        "stopping lowers total server CPU and bytes moved per test, while `s/GB` normalizes CPU per gigabyte over each "
+        f"tool’s active transfer phase. Measured 1 Gbit/s phase durations in this run: {listed}."
+    )
 firefox_librespeed = [client for client in FIREFOX if client[0].startswith("librespeed")]
 firefox_upload = results_range(PLAIN, firefox_librespeed, lambda row: paired(row, UPLOAD), signed=True)
 chrome_upload = results_range(PLAIN, CHROME, lambda row: paired(row, UPLOAD), signed=True)
