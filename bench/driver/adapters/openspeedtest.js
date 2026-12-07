@@ -16,7 +16,7 @@ export async function run(page, url, deadline) {
     })()`,
     deadline,
   );
-  await until(page, `document.getElementById("oDoLiveStatus")?.textContent.trim() === "All done"`, deadline);
+  await until(page, `document.getElementById("oDoLiveStatus")?.textContent.trim() === "All done"`, deadline, { toolTimeout: true });
   const text = await page.evaluate(
     `Object.fromEntries(["downResult", "upRestxt", "pingResult", "jitterDesk"].map((id) => [id, document.getElementById(id)?.textContent.trim() ?? ""]))`,
   );

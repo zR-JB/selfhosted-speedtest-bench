@@ -12,7 +12,7 @@ try {
   Object.assign(output, await run(page, url, Date.now() + timeoutMs, options));
   output.browserCpuSeconds = page.cpuSeconds() - cpuBefore;
 } catch (error) {
-  output.outcome = "harness-error";
+  output.outcome = error?.name === "ToolTimeoutError" ? "timeout" : "harness-error";
   output.error = String(error.stack ?? error);
 } finally {
   output.endedAt = Date.now();

@@ -23,6 +23,8 @@ const { values: opts } = parseArgs({
     "timeout-ms": { type: "string", default: "180000" },
     // Any harness error fails the job: for the preflight that gates a full bench.
     strict: { type: "boolean", default: false },
+    // Comma-separated tool prefixes that must complete every run (e.g. "graphite-meter" in Candidate).
+    "require-complete": { type: "string", default: "" },
   },
 });
 // A local experiment can swap pins (a locally built image, a fix branch) without editing pins.json, e.g.
@@ -435,8 +437,10 @@ writeManifest();
 
 // Consecutive harness errors (not tool failures) that end a job early.
 const FAIL_FAST = 3;
+const requireComplete = opts["require-complete"].split(",").filter(Boolean);
 let failures = 0;
 let harnessErrors = 0;
+const incompleteRequired = [];
 await bed.down();
 try {
   await bed.up(pins, { browsers: browserDir, driver: `${root}/bench/driver`, results: out });
@@ -490,6 +494,8 @@ try {
         const problems = await bed.residue();
         if (problems.length) throw new Error(`harness left state behind after ${file}: ${problems.join("; ")}`);
         if (result.reported.outcome === "harness-error") harnessErrors++;
+        if (result.reported.outcome !== "complete" && requireComplete.some((prefix) => unit.tool.startsWith(prefix)))
+          incompleteRequired.push(`${file} (${result.reported.outcome})`);
         failures = result.reported.outcome === "harness-error" ? failures + 1 : 0;
         if (failures >= FAIL_FAST) throw new Error(`${FAIL_FAST} harness errors in a row, last in ${file}`);
       }
@@ -506,5 +512,9 @@ try {
 console.error(`results in ${out}`);
 if (opts.strict && harnessErrors) {
   console.error(`${harnessErrors} harness error(s); see the runs marked harness-error`);
+  process.exitCode = 1;
+}
+if (incompleteRequired.length) {
+  console.error(`${incompleteRequired.length} required tool run(s) did not complete: ${incompleteRequired.join(", ")}`);
   process.exitCode = 1;
 }

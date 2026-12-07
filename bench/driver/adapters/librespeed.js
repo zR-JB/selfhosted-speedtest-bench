@@ -12,7 +12,7 @@ export async function run(page, url, deadline, options) {
     await page.evaluate(`s.setParameter(${JSON.stringify(name)}, ${JSON.stringify(value)})`);
   await page.evaluate(`document.getElementById("startStopBtn").click()`);
   await until(page, `document.getElementById("startStopBtn").className === "running"`, deadline);
-  await until(page, `document.getElementById("startStopBtn").className === ""`, deadline);
+  await until(page, `document.getElementById("startStopBtn").className === ""`, deadline, { toolTimeout: true });
   const text = await page.evaluate(
     `Object.fromEntries(["dlText", "ulText", "pingText", "jitText"].map((id) => [id, document.getElementById(id)?.textContent.trim() ?? ""]))`,
   );

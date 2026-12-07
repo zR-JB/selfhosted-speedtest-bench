@@ -1,9 +1,20 @@
+// Raised when a tool starts running cleanly but fails to finish before the run deadline.
+export class ToolTimeoutError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ToolTimeoutError";
+  }
+}
+
 // Polls an expression until it is truthy; navigation can briefly make evaluation fail, which counts as not yet.
-export async function until(page, expression, deadline) {
+export async function until(page, expression, deadline, { toolTimeout = false } = {}) {
   for (;;) {
     const value = await page.evaluate(expression).catch(() => null);
     if (value) return value;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${expression.slice(0, 120)}`);
+    if (Date.now() > deadline) {
+      const message = `timed out waiting for: ${expression.slice(0, 120)}`;
+      throw toolTimeout ? new ToolTimeoutError(message) : new Error(message);
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
