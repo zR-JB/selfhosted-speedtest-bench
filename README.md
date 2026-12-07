@@ -11,7 +11,7 @@ measurements and generated configs while GitHub retains the artifacts. Correctio
 [Throughput](#1-high-speed-throughput-10-gbits--unshaped) · [Accuracy & latency](#2-accuracy-hard-links--latency) ·
 [Resources](#3-server--client-resource-efficiency) · [Transports](#4-protocol--transport-scaling) ·
 [Runner hardware](#5-runner-hardware--kernel-split) · [Historic trends](#historic-trends) ·
-[Method](#how-it-works) · [Desktop results](#results-desktop-night-of-18-to-19-october-2026) · [Run it](#run-it)
+[Method](#how-it-works) · [Run it](#run-it)
 
 ## Latest GitHub runner results
 
@@ -125,10 +125,6 @@ Exact versions, image digests, browser builds, and checksums are pinned in [`pin
 | Client CPU | CPU seconds per shaper GB: browser process tree for browser runs, and container cgroup v2 CPU + peak memory for native terminal clients and `iperf3` (from November 2026 onward). |
 
 Scenarios live in [`scenarios.json`](scenarios.json) (100 Mbit/s, 1/10/25/40 Gbit/s, 300/30 FIFO, 1% & 0.1% loss, 160 ms RTT, competing traffic, nginx reverse proxy, two-server catalogue, unshaped). Virtual links cannot capture real NIC, Wi-Fi, or switch behaviour. (Earlier single-pass receiver-counter smoke validation: [`results/2026-11-14-upload-counter-smoke.json`](results/2026-11-14-upload-counter-smoke.json).)
-
-## Results: desktop, night of 18 to 19 October 2026
-
-A second full campaign on an **AMD Ryzen 7 7800X3D** desktop (8 cores / 16 threads, kernel `7.2.10-1-cachyos`, rootless Podman, 3 browser cores, 6 reps = **1,074/1,074** completed runs, including **25 and 40 Gbit/s** paths skipped on 4-vCPU runners) is archived in [`results/2026-10-18-desktop-7800x3d`](results/2026-10-18-desktop-7800x3d). On 1% packet loss, `iperf3` reached **94 Mbit/s** on this desktop versus **~13 Mbit/s** on GitHub runners — illustrating why loss, high-RTT, and deep-buffer results should only be compared within the same testbed.
 
 ## Run it
 
