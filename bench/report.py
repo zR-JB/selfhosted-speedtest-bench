@@ -788,12 +788,12 @@ ram_proxy_others = results_range(PROXY, [c for c in proxy_chrome if c != ram_pro
 if loss_chr_dn_top and loss_chr_ul_top:
     if loss_chr_dn_top == loss_chr_ul_top:
         loss_phrase = (
-            f"On 1% packet loss among plotted Chrome rows, {client_name(loss_chr_dn_top)} leads both directions "
-            f"with medians of **{number(loss_chr_dn_val, 1)} / {number(loss_chr_ul_val, 1)} Mbit/s**"
+            f"On 1% packet loss (Chrome), {client_name(loss_chr_dn_top)} leads both directions "
+            f"at **{number(loss_chr_dn_val, 1)} / {number(loss_chr_ul_val, 1)} Mbit/s**"
         )
     else:
         loss_phrase = (
-            f"On 1% packet loss among plotted Chrome rows, {client_name(loss_chr_dn_top)} leads download "
+            f"On 1% packet loss (Chrome), {client_name(loss_chr_dn_top)} leads download "
             f"(**{number(loss_chr_dn_val, 1)} Mbit/s**) and {client_name(loss_chr_ul_top)} leads upload "
             f"(**{number(loss_chr_ul_val, 1)} Mbit/s**)"
         )
@@ -806,18 +806,18 @@ long_phrase = (
 if cpu_dn_top and cpu_up_top:
     if cpu_dn_top == cpu_up_top:
         cpu_chr_phrase = (
-            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU per GB on both download "
+            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU on both download "
             f"(**{number(cpu_dn_val, 3)} s/GB**) and upload (**{number(cpu_up_val, 3)} s/GB**)"
         )
     else:
         cpu_chr_phrase = (
-            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU per GB on download "
+            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU on download "
             f"(**{number(cpu_dn_val, 3)} s/GB**) and {client_name(cpu_up_top)} on upload (**{number(cpu_up_val, 3)} s/GB**)"
         )
 else:
     cpu_chr_phrase = ""
 cpu_nat_phrase = (
-    f", and {client_name(nat_cpu_top)} uses the lowest server CPU during native upload "
+    f"; among native clients, {client_name(nat_cpu_top)} uses the lowest upload CPU "
     f"(**{number(nat_cpu_val, 3)} s/GB** at {latest_value(PLAIN, nat_cpu_top, rate(UPLOAD), 0)} Mbit/s)"
     if nat_cpu_top else ""
 )
@@ -826,24 +826,25 @@ if ram_chr_top:
     if ram_proxy_top:
         if ram_proxy_top == ram_chr_top:
             proxy_clause = (
-                f"; **{number(ram_proxy_val, 1)} MB** sum of server + nginx peaks vs {ram_proxy_others} MB"
+                f"; behind nginx, **{number(ram_proxy_val, 1)} MB** (server + nginx peaks) vs {ram_proxy_others} MB"
             )
         else:
             proxy_clause = (
-                f"; behind nginx, {client_name(ram_proxy_top)} uses the lowest sum of server + nginx peaks "
+                f"; behind nginx, {client_name(ram_proxy_top)} uses the lowest combined server + nginx peak "
                 f"at **{number(ram_proxy_val, 1)} MB** vs {ram_proxy_others} MB"
             )
-    ram_phrase = (
-        f", while {client_name(ram_chr_top)} uses the lowest peak server RAM with Chrome "
-        f"(**{number(ram_chr_val, 1)} MB** direct vs {ram_chr_others} MB for other Chrome servers{proxy_clause})"
+    ram_bullet = (
+        f"- **Peak server RAM (1 Gbit/s):** {client_name(ram_chr_top)} uses the lowest direct Chrome peak "
+        f"(**{number(ram_chr_val, 1)} MB** vs {ram_chr_others} MB for peers{proxy_clause})."
     )
 else:
-    ram_phrase = ""
+    ram_bullet = ""
 
 key_findings = "\n".join([
-    f"- **10 Gbit/s & hard links (default plotted clients):** Chrome download medians reach **{chr_10g_dl} Gbit/s** (`9.56 Gbit/s` link), while upload medians stop at **{chr_10g_ul} Gbit/s** in Chrome and **{ff_10g_ul} Gbit/s** in Firefox with wide VM-to-VM spread. {loss_phrase}{long_phrase}.",
-    f"- **Unshaped native runner split:** Pooled medians hide a runner-hardware reversal — {native_comparison}",
-    f"- **Server resource trade-offs (1 Gbit/s):** {cpu_chr_phrase}{cpu_nat_phrase}{ram_phrase}.",
+    f"- **10 Gbit/s & hard links:** Chrome downloads reach **{chr_10g_dl} Gbit/s** (`9.56 Gbit/s` link), while uploads stop at **{chr_10g_ul} Gbit/s** (Chrome) and **{ff_10g_ul} Gbit/s** (Firefox) with wide VM-to-VM spread. {loss_phrase}{long_phrase}.",
+    f"- **Unshaped native upload:** {native_comparison}",
+    f"- **Server CPU (1 Gbit/s):** {cpu_chr_phrase}{cpu_nat_phrase}.",
+    *( [ram_bullet] if ram_bullet else [] ),
 ])
 
 probes_comparison = ""

@@ -10,8 +10,8 @@ measurements and generated configs while GitHub retains the artifacts. Correctio
 
 [Throughput](#1-high-speed-throughput-10-gbits--unshaped) · [Accuracy & latency](#2-accuracy-hard-links--latency) ·
 [Resources](#3-server--client-resource-efficiency) · [Transports](#4-protocol--transport-scaling) ·
-[Runner hardware](#5-runner-hardware--kernel-split) · [Historic trends](#historic-trends) ·
-[Method](#how-it-works) · [Run it](#run-it)
+[Paths & idle latency](#5-additional-paths--idle-latency) · [Runner hardware](#6-runner-hardware--kernel-split) ·
+[Historic trends](#historic-trends) · [Method](#how-it-works) · [Run it](#run-it)
 
 ## Latest GitHub runner results
 
@@ -19,9 +19,10 @@ measurements and generated configs while GitHub retains the artifacts. Correctio
 
 [Full report and tested versions](results/2026-12-08-ci-run-48056537155) · [Benchmark source](https://github.com/zR-JB/selfhosted-speedtest-bench/tree/b7788f3e4487c0a6a49075eb185a0533f8400245) · [Workflow run and raw artifacts](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/48056537155) · [Previous report](results/2026-12-07-ci-run-47782372448)
 
-- **10 Gbit/s & hard links (default plotted clients):** Chrome download medians reach **9.18–9.56 Gbit/s** (`9.56 Gbit/s` link), while upload medians stop at **3.19–4.14 Gbit/s** in Chrome and **4.13–5.04 Gbit/s** in Firefox with wide VM-to-VM spread. On 1% packet loss among plotted Chrome rows, OpenSpeedTest · Chrome leads both directions with medians of **19.6 / 21.5 Mbit/s**; on 160 ms RTT Chrome upload, OpenSpeedTest · Chrome leads at **273.2 Mbit/s**.
-- **Unshaped native runner split:** Pooled medians hide a runner-hardware reversal — Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs** after matching passes. The split was 3/3 on AWS-kernel VMs, 12/12 on Azure-kernel VMs.
-- **Server resource trade-offs (1 Gbit/s):** OpenSpeedTest · Chrome uses the lowest Chrome server CPU per GB on download (**0.207 s/GB**) and Graphite Meter Browser · Chrome on upload (**0.416 s/GB**), and Graphite Meter Terminal uses the lowest server CPU during native upload (**0.355 s/GB** at 956 Mbit/s), while LibreSpeed Rust backend · Chrome uses the lowest peak server RAM with Chrome (**22.6 MB** direct vs 24.8–78.4 MB for other Chrome servers; behind nginx, Graphite Meter Browser · Chrome uses the lowest sum of server + nginx peaks at **31.6 MB** vs 218–622 MB).
+- **10 Gbit/s & hard links:** Chrome downloads reach **9.18–9.56 Gbit/s** (`9.56 Gbit/s` link), while uploads stop at **3.19–4.14 Gbit/s** (Chrome) and **4.13–5.04 Gbit/s** (Firefox) with wide VM-to-VM spread. On 1% packet loss (Chrome), OpenSpeedTest · Chrome leads both directions at **19.6 / 21.5 Mbit/s**; on 160 ms RTT Chrome upload, OpenSpeedTest · Chrome leads at **273.2 Mbit/s**.
+- **Unshaped native upload:** Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs** after matching passes. The split was 3/3 on AWS-kernel VMs, 12/12 on Azure-kernel VMs.
+- **Server CPU (1 Gbit/s):** OpenSpeedTest · Chrome uses the lowest Chrome server CPU on download (**0.207 s/GB**) and Graphite Meter Browser · Chrome on upload (**0.416 s/GB**); among native clients, Graphite Meter Terminal uses the lowest upload CPU (**0.355 s/GB** at 956 Mbit/s).
+- **Peak server RAM (1 Gbit/s):** LibreSpeed Rust backend · Chrome uses the lowest direct Chrome peak (**22.6 MB** vs 24.8–78.4 MB for peers; behind nginx, Graphite Meter Browser · Chrome uses the lowest combined server + nginx peak at **31.6 MB** vs 218–622 MB).
 
 ### 1. High-speed throughput (10 Gbit/s & Unshaped)
 
@@ -95,21 +96,24 @@ Automatically updated after every full 15-job GitHub runner campaign (**12 campa
 
 ## What runs
 
-| Tool | Deployment | Default concurrency / duration / display factor |
-| --- | --- | --- |
-| Graphite Meter Browser | `ghcr.io/zr-jb/graphite-meter`, defaults | Adaptive · up to 10 s (early stop) · loaded latency on · payload rate |
-| LibreSpeed | `ghcr.io/librespeed/speedtest` (`latest`), classic page | 5/3 Chrome, 6/3 Firefox · up to 15 s · factor set to 1.00 |
-| LibreSpeed Go backend | Release binary + bundled `settings.toml`, embedded page | 5/3 Chrome, 6/3 Firefox · up to 15 s · factor set to 1.00 |
-| LibreSpeed Rust backend | `ghcr.io/librespeed/speedtest-rust`, defaults | 5/3 Chrome, 6/3 Firefox · up to 15 s · factor set to 1.00 |
-| OpenSpeedTest | `openspeedtest/latest` (nginx, HTTP/1.1), `?clean` | 6/6 configured · 12 s · `?clean` sets 1.00 |
-| Graphite Meter Terminal | Release binary (`--report`) against GM server | Auto (6/6 H1) · 10 s · loaded latency on · payload rate |
-| LibreSpeed CLI | Release binary (`--json`) against LibreSpeed PHP | 3 concurrent · 15 s · payload rate |
+| Tool | Server / client | Streams (down / up) | Duration | Rate & latency |
+| --- | --- | --- | --- | --- |
+| Graphite Meter Browser | `ghcr.io/zr-jb/graphite-meter`, defaults | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 1 (H3, WT) | Up to 10 s (early stop) | Payload rate · idle + loaded latency |
+| LibreSpeed | `ghcr.io/librespeed/speedtest` (`latest`), classic page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| LibreSpeed Go backend | Release binary + bundled `settings.toml`, embedded page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| LibreSpeed Rust backend | `ghcr.io/librespeed/speedtest-rust`, defaults | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| OpenSpeedTest | `openspeedtest/latest` (nginx, HTTP/1.1), `?clean` | 6 / 6 | 12 s fixed | Payload rate (`?clean` = 1.00) · idle latency |
+| Graphite Meter Terminal | Release binary (`--report`) against GM server | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 1 (H3) | 10 s fixed | Payload rate · idle + loaded latency |
+| LibreSpeed CLI | Release binary (`--json`) against LibreSpeed PHP | 3 / 3 | 15 s fixed | Payload rate · idle latency |
+| iperf3 (reference) | Upstream `iperf3` TCP receiver | 4 / 4 | 10 s (+2 s omit) | Payload rate · no latency |
 
-Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Separate without-loaded-latency profiles run Graphite Meter with `--stages download,upload` / idle & loaded probes disabled. Documented TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits. Browsers run headed under Xvfb with a fresh profile per run.
+- **HTTP/1.1 connection pool:** On HTTP/1.1, Graphite Meter Browser uses all 6 browser connections per origin because its latency probes (`/ws/ping`) and upload receiver feed (`/ws/progress`) run over WebSockets outside the 6-connection HTTP/1.1 pool (Chromium's separate `kWebSocket` pool; detached via `TakeTransport` in Firefox). Lane 6 starts deferred on upload and yields on demand if an HTTP checkpoint or recovery check needs a slot.
+- **Pins & browser setup:** Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Browsers run headed under Xvfb with a fresh profile per run.
+- **Variants:** Without-loaded-latency profiles run Graphite Meter with `--stages download,upload` (idle & loaded probes disabled). TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits.
 
 [Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/client/src/app/preferences.ts) ·
 [Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/docs/TERMINAL.md#flags) ·
-[LibreSpeed web worker](https://github.com/librespeed/speedtest/blob/v6.3.1/speedtest_worker.js) ·
+[LibreSpeed web worker](https://github.com/librespeed/speedtest/blob/v6.3.2/speedtest_worker.js) ·
 [LibreSpeed CLI flags](https://github.com/librespeed/speedtest-cli/blob/v1.0.15/main.go) ·
 [OpenSpeedTest defaults](https://github.com/openspeedtest/Speed-Test/blob/f4263546f50694a154fdd27a03000390949068df/index.html)
 
@@ -117,13 +121,13 @@ Exact versions, image digests, browser builds, and checksums are pinned in [`pin
 
 ```
  client container            shaper container                server container
- (browser, iperf3)  <-veth->  tc: netem + tbf  <-veth->  (one tool, fresh each run)
+ (browser, CLI, iperf3) <-veth-> tc: netem + tbf <-veth-> (one tool, fresh each run)
    10.71.1.10        cl: shapes downloads | sv: shapes uploads      10.71.2.10
 ```
 
 - **Isolation & shaping:** Each role runs in its own Linux network namespace (`--network none`), joined by direct 1,500-byte MTU veth pairs with fixed per-role CPU sets and memory caps. The shaper splits RTT across both sides (`netem`), applies the rate (`tbf`), and queues with `fq_codel` or fixed-depth FIFO. Offloads are off up to 1 Gbit/s and under packet loss, and on for 10/25/40 Gbit/s and unshaped paths.
 - **Pass ordering & host-noise filtering:** Every VM runs two passes across all scenarios (second pass reverses tool order) with a separate seed. A whole pass is discarded if pre- or post-pass CPU probes exceed 125% of that VM's median, hypervisor CPU steal exceeds 5%, or the clean-link `iperf3` control falls below 75% of the modeled ceiling.
-- **Comparability & automation:** Tools keep their own durations and stream counts; adapters ([`bench/driver/adapters`](bench/driver/adapters)) press each UI's start button or parse native CLI reports. `iperf3` uses 4 parallel TCP streams (10 s measured after 2 s omit) as a receiver-side reference. Campaigns run monthly ([`bench.yml`](.github/workflows/bench.yml)) and on pin updates ([`watch.yml`](.github/workflows/watch.yml)), gated by [`smoke.yml`](.github/workflows/smoke.yml) and published automatically by [`publish-report.yml`](.github/workflows/publish-report.yml).
+- **Comparability & automation:** Tools keep their own durations and stream counts; adapters ([`bench/driver/adapters`](bench/driver/adapters)) press each UI's start button or parse native CLI reports, with `iperf3` serving as the receiver-side reference. Campaigns run monthly ([`bench.yml`](.github/workflows/bench.yml)) and on pin updates ([`watch.yml`](.github/workflows/watch.yml)), gated by [`smoke.yml`](.github/workflows/smoke.yml) and published automatically by [`publish-report.yml`](.github/workflows/publish-report.yml).
 
 | Measure | Definition & reference |
 | --- | --- |
