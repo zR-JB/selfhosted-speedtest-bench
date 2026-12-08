@@ -39,6 +39,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Download full benchmark results
         id: bench
         env:
@@ -62,9 +65,8 @@ jobs:
         id: report
         if: steps.bench.outputs.full == 'true'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-matplotlib
-          /usr/bin/python3 bench/report.py "$RUN_ID" "$RUNNER_TEMP/bench"
+          python3 -m pip install --quiet --only-binary=:all: matplotlib
+          python3 bench/report.py "$RUN_ID" "$RUNNER_TEMP/bench"
       - name: Publish report
         if: steps.report.outputs.report != ''
         env:
