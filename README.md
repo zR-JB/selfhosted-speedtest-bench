@@ -99,15 +99,17 @@ Automatically updated after every full 15-job GitHub runner campaign (**12 campa
 | Tool | Server / client | Streams (down / up) | Duration | Rate & latency |
 | --- | --- | --- | --- | --- |
 | Graphite Meter Browser | `ghcr.io/zr-jb/graphite-meter`, defaults | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 1 (H3, WT) | Up to 10 s (early stop) | Payload rate · idle + loaded latency |
-| LibreSpeed | `ghcr.io/librespeed/speedtest` (`latest`), classic page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Factor 1.00 (payload) · idle latency |
-| LibreSpeed Go backend | Release binary + bundled `settings.toml`, embedded page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Factor 1.00 (payload) · idle latency |
-| LibreSpeed Rust backend | `ghcr.io/librespeed/speedtest-rust`, defaults | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Factor 1.00 (payload) · idle latency |
-| OpenSpeedTest | `openspeedtest/latest` (nginx, HTTP/1.1), `?clean` | 6 / 6 | 12 s fixed | `?clean` sets 1.00 · idle latency |
+| LibreSpeed | `ghcr.io/librespeed/speedtest` (`latest`), classic page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| LibreSpeed Go backend | Release binary + bundled `settings.toml`, embedded page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| LibreSpeed Rust backend | `ghcr.io/librespeed/speedtest-rust`, defaults | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
+| OpenSpeedTest | `openspeedtest/latest` (nginx, HTTP/1.1), `?clean` | 6 / 6 | 12 s fixed | Payload rate (`?clean` = 1.00) · idle latency |
 | Graphite Meter Terminal | Release binary (`--report`) against GM server | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 1 (H3) | 10 s fixed | Payload rate · idle + loaded latency |
 | LibreSpeed CLI | Release binary (`--json`) against LibreSpeed PHP | 3 / 3 | 15 s fixed | Payload rate · idle latency |
 | iperf3 (reference) | Upstream `iperf3` TCP receiver | 4 / 4 | 10 s (+2 s omit) | Payload rate · no latency |
 
-On HTTP/1.1, Graphite Meter Browser can run all 6 browser connections per origin because its latency probes (`/ws/ping`) and upload receiver feed (`/ws/progress`) use WebSockets outside the 6-connection HTTP/1.1 pool; lane 6 starts deferred on upload and yields on demand if an HTTP checkpoint or recovery check needs a slot. Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Separate without-loaded-latency profiles run Graphite Meter with `--stages download,upload` / idle & loaded probes disabled. Documented TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits. Browsers run headed under Xvfb with a fresh profile per run.
+- **HTTP/1.1 connection pool:** On HTTP/1.1, Graphite Meter Browser uses all 6 browser connections per origin because its latency probes (`/ws/ping`) and upload receiver feed (`/ws/progress`) run over WebSockets outside the 6-connection HTTP/1.1 pool (Chromium's separate `kWebSocket` pool; detached via `TakeTransport` in Firefox). Lane 6 starts deferred on upload and yields on demand if an HTTP checkpoint or recovery check needs a slot.
+- **Pins & browser setup:** Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Browsers run headed under Xvfb with a fresh profile per run.
+- **Variants:** Without-loaded-latency profiles run Graphite Meter with `--stages download,upload` (idle & loaded probes disabled). TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits.
 
 [Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/client/src/app/preferences.ts) ·
 [Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/docs/TERMINAL.md#flags) ·
@@ -119,13 +121,13 @@ On HTTP/1.1, Graphite Meter Browser can run all 6 browser connections per origin
 
 ```
  client container            shaper container                server container
- (browser, iperf3)  <-veth->  tc: netem + tbf  <-veth->  (one tool, fresh each run)
+ (browser, CLI, iperf3) <-veth-> tc: netem + tbf <-veth-> (one tool, fresh each run)
    10.71.1.10        cl: shapes downloads | sv: shapes uploads      10.71.2.10
 ```
 
 - **Isolation & shaping:** Each role runs in its own Linux network namespace (`--network none`), joined by direct 1,500-byte MTU veth pairs with fixed per-role CPU sets and memory caps. The shaper splits RTT across both sides (`netem`), applies the rate (`tbf`), and queues with `fq_codel` or fixed-depth FIFO. Offloads are off up to 1 Gbit/s and under packet loss, and on for 10/25/40 Gbit/s and unshaped paths.
 - **Pass ordering & host-noise filtering:** Every VM runs two passes across all scenarios (second pass reverses tool order) with a separate seed. A whole pass is discarded if pre- or post-pass CPU probes exceed 125% of that VM's median, hypervisor CPU steal exceeds 5%, or the clean-link `iperf3` control falls below 75% of the modeled ceiling.
-- **Comparability & automation:** Tools keep their own durations and stream counts; adapters ([`bench/driver/adapters`](bench/driver/adapters)) press each UI's start button or parse native CLI reports. `iperf3` uses 4 parallel TCP streams (10 s measured after 2 s omit) as a receiver-side reference. Campaigns run monthly ([`bench.yml`](.github/workflows/bench.yml)) and on pin updates ([`watch.yml`](.github/workflows/watch.yml)), gated by [`smoke.yml`](.github/workflows/smoke.yml) and published automatically by [`publish-report.yml`](.github/workflows/publish-report.yml).
+- **Comparability & automation:** Tools keep their own durations and stream counts; adapters ([`bench/driver/adapters`](bench/driver/adapters)) press each UI's start button or parse native CLI reports, with `iperf3` serving as the receiver-side reference. Campaigns run monthly ([`bench.yml`](.github/workflows/bench.yml)) and on pin updates ([`watch.yml`](.github/workflows/watch.yml)), gated by [`smoke.yml`](.github/workflows/smoke.yml) and published automatically by [`publish-report.yml`](.github/workflows/publish-report.yml).
 
 | Measure | Definition & reference |
 | --- | --- |
