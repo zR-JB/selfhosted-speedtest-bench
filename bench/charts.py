@@ -1222,7 +1222,8 @@ def render_hardware_chart(out_stem, *, report_date, vm_count, by_vm, paired_vms,
             return ys
 
         def _short_cpu(cpu):
-            s = re.sub(r"(?i)\(r\)|\(tm\)|\b(intel|amd|platinum|gold|silver|bronze|processor|cpu|\d+-core)\b", "", cpu)
+            s = re.sub(r"(?i)@\s*[\d.]+\s*[GM]Hz\b", "", cpu)
+            s = re.sub(r"(?i)\(r\)|\(tm\)|\b(intel|amd|platinum|gold|silver|bronze|processor|cpu|\d+-core)\b", "", s)
             s = re.sub(r"\s+", " ", s).strip()
             s = re.sub(r"(?i)\bxeon\b", "Xeon", s)
             s = re.sub(r"(?i)\bepyc\b", "EPYC", s)
@@ -1267,8 +1268,11 @@ def render_hardware_chart(out_stem, *, report_date, vm_count, by_vm, paired_vms,
                 else:
                     ax1.scatter(vs, [gi + off], color=col, s=36, alpha=0.95,
                                 edgecolor=t["card"], linewidth=0.6, zorder=4)
-                ax1.text(max(vs) + 2.4, gi + off, f"{med:.1f}", va="center", ha="left",
-                         fontsize=8.2, family="DejaVu Sans Mono", color=col, weight="bold")
+                ax1.annotate(
+                    f"{med:.1f}", xy=(max(vs), gi + off), xytext=(7, 0),
+                    textcoords="offset points", va="center", ha="left",
+                    fontsize=8.2, family="DejaVu Sans Mono", color=col, weight="bold",
+                )
         ax1.set_yticks(np.arange(len(hw_groups)))
         ax1.set_yticklabels(
             [f"{cloud} · {_short_cpu(cpu)}\n(n={len(jnames)} VM{'s' if len(jnames) != 1 else ''})"
@@ -1587,27 +1591,27 @@ def render_historic_trends(results_root, out_stem):
     if not entries:
         return []
 
-    date_counts = defaultdict(int)
+    date_ver_counts = defaultdict(int)
     for e in entries:
-        date_counts[e["date"]] += 1
-    date_seen = defaultdict(int)
+        gm_v = e["pins"].get("tools", {}).get("graphite-meter", {}).get("version", "")
+        date_ver_counts[(e["date"], gm_v)] += 1
+    date_ver_seen = defaultdict(int)
     x_labels, version_markers = [], []
     prev_gm = None
     for idx, e in enumerate(entries):
         dt = datetime.fromisoformat(e["date"])
         d_txt = dt.strftime("%d %b")
-        suffix_line = ""
-        if date_counts[e["date"]] > 1:
-            date_seen[e["date"]] += 1
-            suffix_line = f"#{date_seen[e['date']]}"
         gm_ver = e["pins"].get("tools", {}).get("graphite-meter", {}).get("version", "")
+        suffix = ""
+        if date_ver_counts[(e["date"], gm_ver)] > 1:
+            date_ver_seen[(e["date"], gm_ver)] += 1
+            suffix = f" #{date_ver_seen[(e['date'], gm_ver)]}"
         if gm_ver and gm_ver != prev_gm:
             version_markers.append((idx, f"GM {gm_ver}"))
-            sub_lbl = gm_ver if not suffix_line else f"{gm_ver} {suffix_line}"
-            x_labels.append(f"{d_txt}\n{sub_lbl}")
+            x_labels.append(f"{d_txt} · {gm_ver}{suffix}")
             prev_gm = gm_ver
         else:
-            x_labels.append(f"{d_txt}\n{suffix_line}" if suffix_line else d_txt)
+            x_labels.append(f"{d_txt}{suffix}")
 
     def dl_gbps(r):
         v = r.get("reported", {}).get(DOWNLOAD)
@@ -1651,26 +1655,48 @@ def render_historic_trends(results_root, out_stem):
                 per_job[r.get("job", "0")].append(100.0 * (val / base - 1.0))
         return spread([median(vs) for vs in per_job.values()]) if per_job else None
 
-    # Preserve release transition ticks + first & last when thinning for long history
-    max_ticks = 8
-    if len(entries) <= max_ticks:
-        tick_idxs = list(range(len(entries)))
+    # Geometrically guaranteed non-overlapping rotated x-ticks (scales cleanly from 12 to 100+ campaigns)
+    n_entries = len(entries)
+    col_xs = [0.020, 0.510]
+    card_w = 0.470
+    ax_left_off = 0.062
+    ax_w_frac = card_w - 0.078
+    x_lo = -0.45
+    x_hi = max(1.0, n_entries - 1) + max(1.20, 0.18 * n_entries)
+    ax_w_in = FIG_W * ax_w_frac
+    step_in = ax_w_in / (x_hi - x_lo) if n_entries > 1 else ax_w_in
+    min_gap_in = 0.24  # ~17.3 pt center-to-center; > 1.45x perpendicular height of 7.6 pt text rotated 40 deg
+    min_step = max(1, math.ceil(min_gap_in / step_in))
+
+    if n_entries <= 1:
+        tick_idxs = [0]
+    elif min_step == 1:
+        tick_idxs = list(range(n_entries))
     else:
-        must = {0, len(entries) - 1, *(v_idx for v_idx, _ in version_markers)}
-        stride = max(1, math.ceil(len(entries) / max_ticks))
-        tick_idxs = sorted(must | set(range(0, len(entries), stride)))
-        # Trim non-release interior ticks if still > max_ticks + 2
-        while len(tick_idxs) > max_ticks + 2:
-            droppable = [i for i in tick_idxs if i not in must]
-            if not droppable:
+        selected = {0, n_entries - 1}
+        # Prioritize recent release transitions while strictly enforcing min_step spacing
+        for v_idx, _ in reversed(version_markers):
+            if all(abs(v_idx - s) >= min_step for s in selected):
+                selected.add(v_idx)
+        # Fill any remaining wide gaps cleanly so the timeline stays evenly legible
+        while True:
+            ordered = sorted(selected)
+            added = False
+            for a, b in zip(ordered, ordered[1:]):
+                if b - a >= 2 * min_step:
+                    mid = (a + b) // 2
+                    if mid - a >= min_step and b - mid >= min_step:
+                        selected.add(mid)
+                        added = True
+            if not added:
                 break
-            tick_idxs.remove(droppable[len(droppable) // 2])
+        tick_idxs = sorted(selected)
 
     first_d = datetime.fromisoformat(entries[0]["date"]).strftime("%d.%m.%Y")
     last_d = datetime.fromisoformat(entries[-1]["date"]).strftime("%d.%m.%Y")
 
     for theme in ("dark", "light"):
-        fh = 12.8
+        fh = 14.0
         fig, t = _new_fig(fh, theme)
         _draw_banner(fig, f"HISTORIC TRENDS  ·  {len(entries)} PUBLISHED CI CAMPAIGNS ({first_d} – {last_d})",
                      "Throughput, Accuracy & Server Resources Across Published Campaigns", t)
@@ -1710,9 +1736,7 @@ def render_historic_trends(results_root, out_stem):
             ], False, False),
         ]
 
-        col_xs = [0.020, 0.510]
-        card_w = 0.470
-        row_h = 3.72
+        row_h = 4.10
         row_gap = 0.20
         top_in = fh - 0.80
         last_x = len(entries) - 1
@@ -1722,7 +1746,8 @@ def render_historic_trends(results_root, out_stem):
             cx = col_xs[c_idx]
             cy = top_in - (r_idx + 1) * row_h - r_idx * row_gap
             _draw_card(fig, cx, cy, card_w, row_h, t, title=ptitle, direction=dir_txt)
-            ax = _add_ax(fig, cx + 0.056, cy + 0.62, card_w - 0.072, row_h - 1.06, t, "y")
+            bot_pad = 1.00 if r_idx == 2 else 0.86
+            ax = _add_ax(fig, cx + ax_left_off, cy + bot_pad, ax_w_frac, row_h - bot_pad - 0.44, t, "y")
             ax.grid(axis="x", color=t["grid"], linewidth=0.5, alpha=0.5, zorder=0)
             if is_signed:
                 ax.axhspan(-1.0, 1.0, color=t["good_band"], alpha=0.82 if theme == "dark" else 0.72, zorder=0, label="±1% guide")
@@ -1780,16 +1805,20 @@ def render_historic_trends(results_root, out_stem):
                         family="DejaVu Sans Mono", color=col, weight="bold")
 
             if phase_note and first_valid and first_valid > 0:
-                ax.axvspan(-0.35, first_valid - 0.35, color=t["card_alt"], alpha=0.90, zorder=1)
-                ax.text((first_valid - 0.7) / 2, 0.42, "Phase CPU\nadded\nNov 2026",
+                ax.axvspan(x_lo, first_valid - 0.35, color=t["card_alt"], alpha=0.90, zorder=1)
+                ax.text((x_lo + first_valid - 0.35) / 2, 0.42, "Phase CPU\nadded\nNov 2026",
                         transform=ax.get_xaxis_transform(), ha="center", va="center",
                         fontsize=8.3, color=t["faint"], style="italic")
 
             ax.set_xticks(tick_idxs)
-            ax.set_xticklabels([x_labels[i] for i in tick_idxs], fontsize=8.0, color=t["muted"])
-            ax.set_xlim(-0.35, len(entries) - 1 + max(1.15, 0.18 * len(entries)))
+            ax.set_xticklabels(
+                [x_labels[i] for i in tick_idxs],
+                fontsize=7.6, color=t["muted"], rotation=40, ha="right", rotation_mode="anchor",
+            )
+            ax.tick_params(axis="x", length=3, width=0.7, color=t["divider"], pad=2)
+            ax.set_xlim(x_lo, x_hi)
             if r_idx == 2:
-                ax.set_xlabel("Campaign (chronological order; unequal intervals)", fontsize=8.1, color=t["muted"], labelpad=3)
+                ax.set_xlabel("Campaign (chronological order; unequal intervals)", fontsize=8.0, color=t["muted"], labelpad=4)
             leg = ax.legend(loc="upper left", frameon=True, facecolor=t["card"], framealpha=0.94,
                             edgecolor=t["border"], fontsize=7.8, ncol=3 if len(series_spec) > 3 else 2,
                             handlelength=1.4, borderpad=0.35, labelspacing=0.22, columnspacing=0.75)
