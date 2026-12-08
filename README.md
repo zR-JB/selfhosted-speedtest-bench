@@ -98,8 +98,8 @@ Automatically updated after every full 15-job GitHub runner campaign (**11 campa
 
 Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Separate without-loaded-latency profiles run Graphite Meter with `--stages download,upload` / idle & loaded probes disabled. Documented TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits. Browsers run headed under Xvfb with a fresh profile per run.
 
-[Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.7/client/src/app/preferences.ts) ·
-[Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.7/docs/TERMINAL.md#flags) ·
+[Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/client/src/app/preferences.ts) ·
+[Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/docs/TERMINAL.md#flags) ·
 [LibreSpeed web worker](https://github.com/librespeed/speedtest/blob/v6.3.1/speedtest_worker.js) ·
 [LibreSpeed CLI flags](https://github.com/librespeed/speedtest-cli/blob/v1.0.15/main.go) ·
 [OpenSpeedTest defaults](https://github.com/openspeedtest/Speed-Test/blob/f4263546f50694a154fdd27a03000390949068df/index.html)
