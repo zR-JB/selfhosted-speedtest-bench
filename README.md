@@ -98,7 +98,7 @@ Automatically updated after every full 15-job GitHub runner campaign (**12 campa
 
 | Tool | Server / client | Streams (down / up) | Duration | Rate & latency |
 | --- | --- | --- | --- | --- |
-| Graphite Meter Browser | `ghcr.io/zr-jb/graphite-meter`, defaults | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 1 (H3, WT) | Up to 10 s (early stop) | Payload rate · idle + loaded latency |
+| Graphite Meter Browser | `ghcr.io/zr-jb/graphite-meter`, defaults | 6 / 6 (H1) · 1 / 4 (H2) · 1 / 2 (H3) · 1 / 1 (WT) | Up to 10 s (early stop) | Payload rate · idle + loaded latency |
 | LibreSpeed | `ghcr.io/librespeed/speedtest` (`latest`), classic page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
 | LibreSpeed Go backend | Release binary + bundled `settings.toml`, embedded page | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
 | LibreSpeed Rust backend | `ghcr.io/librespeed/speedtest-rust`, defaults | 5 / 3 Chrome · 6 / 3 Firefox | Up to 15 s (early stop) | Payload rate (factor 1.00) · idle latency |
@@ -107,12 +107,12 @@ Automatically updated after every full 15-job GitHub runner campaign (**12 campa
 | LibreSpeed CLI | Release binary (`--json`) against LibreSpeed PHP | 3 / 3 | 15 s fixed | Payload rate · idle latency |
 | iperf3 (reference) | Upstream `iperf3` TCP receiver | 4 / 4 | 10 s (+2 s omit) | Payload rate · no latency |
 
-- **HTTP/1.1 connection pool:** On HTTP/1.1, Graphite Meter Browser uses all 6 browser connections per origin because its latency probes (`/ws/ping`) and upload receiver feed (`/ws/progress`) run over WebSockets outside the 6-connection HTTP/1.1 pool (Chromium's separate `kWebSocket` pool; detached via `TakeTransport` in Firefox). Lane 6 starts deferred on upload and yields on demand if an HTTP checkpoint or recovery check needs a slot.
+- **HTTP/1.1 connection pool:** On HTTP/1.1, Graphite Meter Browser uses all 6 browser connections per origin because its WebSocket probes (`/ws/ping`) and upload receiver feed (`/ws/progress`) sit outside the 6-connection HTTP/1.1 pool (Chromium's separate `kWebSocket` pool; detached via `TakeTransport` in Firefox), while Firefox loaded HTTP/1.1 `HEAD /probe` Resource Timing rides Firefox's urgent-start/excessive connection slot. Lane 6 starts deferred on upload and yields on demand if an HTTP checkpoint or recovery check needs a slot.
 - **Pins & browser setup:** Exact versions, image digests, browser builds, and checksums are pinned in [`pins.json`](pins.json) and recorded in each run's manifest. Browsers run headed under Xvfb with a fresh profile per run.
 - **Variants:** Without-loaded-latency profiles run Graphite Meter with `--stages download,upload` (idle & loaded probes disabled). TLS transport variants (Graphite Meter H2/H3/WebTransport, LibreSpeed Go H2, OpenSpeedTest H2) use one self-signed certificate per job in Chrome and forced ALPN in the terminal client; Firefox is omitted from QUIC/H2 TLS cells due to test-cert/worker limits.
 
-[Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/client/src/app/preferences.ts) ·
-[Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.8/docs/TERMINAL.md#flags) ·
+[Graphite Meter browser defaults](https://github.com/zR-JB/graphite-meter/blob/v0.14.9/client/src/app/preferences.ts) ·
+[Graphite Meter terminal flags](https://github.com/zR-JB/graphite-meter/blob/v0.14.9/docs/TERMINAL.md#flags) ·
 [LibreSpeed web worker](https://github.com/librespeed/speedtest/blob/v6.3.2/speedtest_worker.js) ·
 [LibreSpeed CLI flags](https://github.com/librespeed/speedtest-cli/blob/v1.0.15/main.go) ·
 [OpenSpeedTest defaults](https://github.com/openspeedtest/Speed-Test/blob/f4263546f50694a154fdd27a03000390949068df/index.html)
