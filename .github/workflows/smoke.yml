@@ -32,8 +32,8 @@ jobs:
               --scenarios bufferbloat-300-30,loss-100,compete-100,proxy-1000,multi-200,unshaped
     name: smoke (${{ matrix.name }})
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Host tools
@@ -48,7 +48,7 @@ jobs:
           node bench/summarize.js "results/smoke-${{ matrix.name }}" | tee -a "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
           node bench/phases.js "results/smoke-${{ matrix.name }}" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: smoke-${{ matrix.name }}
@@ -59,11 +59,11 @@ jobs:
     timeout-minutes: 15
     name: smoke (report & syntax)
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Check JS syntax & unit tests
