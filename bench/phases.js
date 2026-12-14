@@ -29,7 +29,7 @@ const label = (run) =>
 console.log("## Server CPU by phase");
 console.log();
 console.log(
-  "Each run's server-side CPU split by its 100 ms samples: half a second or more of one direction carrying four times the other's bytes, at 1 Mbit/s or more, is a download or an upload phase; idle probing, page loads and bidirectional stages are other. Competing-traffic runs are left out, since the competitor shares the server's link. Median [25th, 75th percentile].",
+  "Each run's server-side CPU split by its 100 ms samples: half a second or more of one direction carrying four times the other's bytes, at 1 Mbit/s or more, is a download or an upload phase; idle probing, page loads and bidirectional stages are other. Steady s/GB excludes the first 1.5 s slow-start ramp on phases lasting at least 3 s. Competing-traffic runs are left out, since the competitor shares the server's link. Median [25th, 75th percentile].",
 );
 for (const scenario of scenarios) {
   const mine = runs.filter((run) => run.scenario === scenario.id && run.serverPhases && run.reported.outcome === "complete");
@@ -38,19 +38,23 @@ for (const scenario of scenarios) {
   console.log(`### ${scenario.title}`);
   console.log();
   const interfaceRate = mine.some((run) => run.serverPhases.up.milliseconds !== undefined);
+  const hasSteady = mine.some((run) => run.serverPhases.down.steadyBytes > 0 || run.serverPhases.up.steadyBytes > 0);
+  const steadyHeaders = hasSteady ? " Download steady s/GB | Upload steady s/GB |" : "";
   const extraHeaders = interfaceRate ? " Download interface Mbit/s | Upload interface Mbit/s |" : "";
-  console.log(`| Tool | Runs | Download s/GB | Upload s/GB | Other s | Other share |${extraHeaders}`);
-  console.log(`| --- | --- | --- | --- | --- | --- |${interfaceRate ? " --- | --- |" : ""}`);
+  console.log(`| Tool | Runs | Download s/GB | Upload s/GB |${steadyHeaders} Other s | Other share |${extraHeaders}`);
+  console.log(`| --- | --- | --- | --- |${hasSteady ? " --- | --- |" : ""} --- | --- |${interfaceRate ? " --- | --- |" : ""}`);
   for (const group of Map.groupBy(mine, (run) => `${run.tool}|${run.browser}`).values()) {
     const phases = group.map((run) => run.serverPhases);
     const perGb = (phase) => phases.map((p) => (p[phase].bytes ? p[phase].cpuSeconds / (p[phase].bytes / 1e9) : NaN));
+    const steadyPerGb = (phase) => phases.map((p) => (p[phase].steadyBytes ? p[phase].steadyCpuSeconds / (p[phase].steadyBytes / 1e9) : NaN));
     const total = (p) => p.down.cpuSeconds + p.up.cpuSeconds + p.other.cpuSeconds;
     const others = phases.map((p) => p.other.cpuSeconds);
     const shares = phases.map((p) => p.other.cpuSeconds / total(p));
     const rate = (phase) => spread(phases.map((p) => 0.008 * p[phase].directionBytes / p[phase].milliseconds), 1);
+    const steady = hasSteady ? ` ${spread(steadyPerGb("down"), 3)} | ${spread(steadyPerGb("up"), 3)} |` : "";
     const extra = interfaceRate ? ` ${rate("down")} | ${rate("up")} |` : "";
     console.log(
-      `| ${label(group[0])} | ${group.length} | ${spread(perGb("down"), 3)} | ${spread(perGb("up"), 3)} | ${spread(others, 3)} | ${spread(shares, 2)} |${extra}`,
+      `| ${label(group[0])} | ${group.length} | ${spread(perGb("down"), 3)} | ${spread(perGb("up"), 3)} |${steady} ${spread(others, 3)} | ${spread(shares, 2)} |${extra}`,
     );
   }
 }

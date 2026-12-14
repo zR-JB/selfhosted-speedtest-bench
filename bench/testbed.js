@@ -439,6 +439,10 @@ export async function startServerSampler(cgroups, namespaces) {
 const DOMINANT = 4;
 const SUSTAINED = 5;
 const MIN_BYTES_PER_MS = 1e6 / 8 / 1000;
+// Steady-state phase window excludes the initial TCP slow-start ramp (first 1.5 s) when the phase runs >= 3 s,
+// so early-stopping tools are not distorted against longer fixed-duration tools by Simpson's paradox.
+const STEADY_SKIP_MS = 1500;
+const STEADY_MIN_PHASE_MS = 3000;
 
 /** CPU seconds and bytes of each phase; down is what the server side sent, up what it received. */
 export function serverPhases(samples) {
@@ -452,19 +456,28 @@ export function serverPhases(samples) {
     if (rx < 0 || tx < 0) continue;
     intervals.push({ direction, cpu: (user1 - user0 + sys1 - sys0) / 1e6, rx, tx, ms: t1 - t0 });
   }
-  const phaseTotals = () => ({ cpuSeconds: 0, bytes: 0, directionBytes: 0, milliseconds: 0 });
+  const phaseTotals = () => ({ cpuSeconds: 0, bytes: 0, directionBytes: 0, milliseconds: 0, steadyCpuSeconds: 0, steadyBytes: 0 });
   const split = { down: phaseTotals(), up: phaseTotals(), other: phaseTotals() };
   for (let i = 0; i < intervals.length; ) {
     let j = i;
     while (j < intervals.length && intervals[j].direction === intervals[i].direction) j++;
     const phase = j - i >= SUSTAINED ? intervals[i].direction : "other";
     const totals = split[phase];
+    let blockMs = 0;
+    for (let k = i; k < j; k++) blockMs += intervals[k].ms;
+    const collectSteady = phase !== "other" && blockMs >= STEADY_MIN_PHASE_MS;
+    let elapsed = 0;
     for (; i < j; i++) {
       const { cpu, rx, tx, ms } = intervals[i];
       totals.cpuSeconds += cpu;
       totals.bytes += rx + tx;
       totals.directionBytes += phase === "down" ? tx : phase === "up" ? rx : 0;
       totals.milliseconds += ms;
+      if (collectSteady && elapsed >= STEADY_SKIP_MS) {
+        totals.steadyCpuSeconds += cpu;
+        totals.steadyBytes += rx + tx;
+      }
+      elapsed += ms;
     }
   }
   return split;
