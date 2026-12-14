@@ -28,7 +28,7 @@ if (published) {
       "loadedLatencyUpMs", "browserCpuSeconds", "clientCpuSeconds", "clientMemoryPeakBytes",
     ]),
     linkBytes: fields(run.linkBytes, ["down", "up"]),
-    serverPhases: directions(run.serverPhases, ["bytes", "cpuSeconds", "directionBytes", "milliseconds"]),
+    serverPhases: directions(run.serverPhases, ["bytes", "cpuSeconds", "directionBytes", "milliseconds", "steadyBytes", "steadyCpuSeconds"]),
     queues: directions(run.queues, ["loadedSamples", "medianQueueMs", "medianOwnLinkMbit"]),
   }));
   writeFileSync(process.env.SB_REPORT_DATA, JSON.stringify({ runs: measurements, noisy }));

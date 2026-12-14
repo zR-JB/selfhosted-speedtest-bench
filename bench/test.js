@@ -97,6 +97,25 @@ test("serverPhases separates sustained download, upload, and short bursts into o
   assert.ok(Math.abs(split.up.cpuSeconds - 0.60) < 1e-6);
   assert.equal(split.up.directionBytes, 60_000_000);
   assert.equal(split.up.milliseconds, 600);
+  assert.equal(split.down.steadyCpuSeconds, 0);
+  assert.equal(split.down.steadyBytes, 0);
+});
+
+test("serverPhases separates steady-state CPU after the first 1.5 s ramp on phases >= 3 s", () => {
+  const samples = [[0, 0, 0, 0, 0]];
+  let t = 0, s = 0, rx = 0, tx = 0;
+  // 15 intervals (1.5 s) heavy slow-start spike (20 ms sys / 100 ms), then 25 intervals (2.5 s) steady (1 ms sys / 100 ms)
+  for (let i = 0; i < 40; i++) {
+    t += 100;
+    s += i < 15 ? 20_000 : 1_000;
+    tx += 10_000_000;
+    rx += 100_000;
+    samples.push([t, 0, s, rx, tx]);
+  }
+  const split = serverPhases(samples);
+  assert.ok(Math.abs(split.down.cpuSeconds - 0.325) < 1e-6);
+  assert.ok(Math.abs(split.down.steadyCpuSeconds - 0.025) < 1e-6);
+  assert.equal(split.down.steadyBytes, 25 * 10_100_000);
 });
 
 test("reference.analyse computes FIFO queue delay and skips unshaped scenarios", () => {
