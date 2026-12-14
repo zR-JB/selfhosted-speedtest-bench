@@ -976,6 +976,8 @@ if not args.from_archive:
     )
 # Render historic trends AFTER writing provenance.json & measurements.json.gz so new campaigns appear immediately.
 history_entries = charts.render_historic_trends(Path("results"), Path("results/history-trends")) if not historical else []
+if history_entries:
+    charts.render_relative_trends(Path("results"), Path("results/history-relative"))
 scenario_labels = {
     "accuracy-100": "100 Mbit/s", PLAIN: "1 Gbit/s", FAST: "10 Gbit/s",
     "accuracy-25000": "25 Gbit/s", "accuracy-40000": "40 Gbit/s", FIFO: "Deep FIFO",
@@ -1047,6 +1049,14 @@ if not historical:
             f"from **{first_d}** to **{last_d}**). Each point is the campaign median of VM medians; vertical ticks show "
             "the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions.\n\n"
             + picture_figure("history-trends", "Throughput, accuracy and server resource trends across all published GitHub runner campaigns.", base="results")
+            + "\n\n### Paired relative trends (0% = same-VM reference)\n\n"
+            + "GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), "
+            + "which moves raw numbers up and down even for tools that never updated. To cancel runner shifts while "
+            + "preserving the real performance gaps between tools, each tool is expressed as a **% difference against "
+            + "the panel's reference on that exact same VM** (`0%` = peer median on Chrome throughput, `iperf3` on "
+            + "native upload and server RAM, `OpenSpeedTest` on 1 Gbit/s server CPU). Unchanging peers stay flat at "
+            + "their true relative offsets while genuine software changes step cleanly across releases.\n\n"
+            + picture_figure("history-relative", "Same-VM paired relative % difference vs panel reference across all published GitHub runner campaigns.", base="results")
             + "\n<!-- historic-trends-end -->"
         )
         if "<!-- historic-trends-start -->" in updated and "<!-- historic-trends-end -->" in updated:

@@ -1831,3 +1831,266 @@ def render_historic_trends(results_root, out_stem):
         fig.savefig(f"{out_stem}-{theme}.png", dpi=185, facecolor=t["bg"])
         plt.close(fig)
     return entries
+
+
+def render_relative_trends(results_root, out_stem):
+    """Render 6-panel same-VM relative trends (% vs panel reference anchor = 0%) to cancel runner shifts while preserving inter-tool gaps."""
+    entries = []
+    for d in sorted(Path(results_root).glob("*-ci-run-*")):
+        if d.is_dir():
+            loaded = _load_ci_run_directory(d)
+            if loaded and loaded["runs"]:
+                entries.append(loaded)
+    entries.sort(key=lambda e: (e["date"], e["run_id"]))
+    if not entries:
+        return []
+
+    date_ver_counts = defaultdict(int)
+    for e in entries:
+        gm_v = e["pins"].get("tools", {}).get("graphite-meter", {}).get("version", "")
+        date_ver_counts[(e["date"], gm_v)] += 1
+    date_ver_seen = defaultdict(int)
+    x_labels, version_markers = [], []
+    prev_gm = None
+    for idx, e in enumerate(entries):
+        dt = datetime.fromisoformat(e["date"])
+        d_txt = dt.strftime("%d %b")
+        gm_ver = e["pins"].get("tools", {}).get("graphite-meter", {}).get("version", "")
+        suffix = ""
+        if date_ver_counts[(e["date"], gm_ver)] > 1:
+            date_ver_seen[(e["date"], gm_ver)] += 1
+            suffix = f" #{date_ver_seen[(e['date'], gm_ver)]}"
+        if gm_ver and gm_ver != prev_gm:
+            version_markers.append((idx, f"GM {gm_ver}"))
+            x_labels.append(f"{d_txt} · {gm_ver}{suffix}")
+            prev_gm = gm_ver
+        else:
+            x_labels.append(f"{d_txt}{suffix}")
+
+    def dl_gbps(r):
+        v = r.get("reported", {}).get(DOWNLOAD)
+        return v / 1000.0 if v is not None else None
+
+    def ul_gbps(r):
+        v = r.get("reported", {}).get(UPLOAD)
+        return v / 1000.0 if v is not None else None
+
+    def srv_cpu(direction):
+        def fn(r):
+            ph = (r.get("serverPhases") or {}).get(direction) or {}
+            b = ph.get("bytes")
+            return ph["cpuSeconds"] * 1e9 / b if b and ph.get("cpuSeconds") is not None else None
+        return fn
+
+    def mem_mb(r):
+        v = r.get("serverMemoryPeakBytes")
+        return v / 1e6 if v is not None else None
+
+    def per_vm_map(runs, scen, tool, br, fn):
+        per_job = defaultdict(list)
+        for r in runs:
+            if r.get("scenario") != scen or r.get("tool") != tool or r.get("browser") != br:
+                continue
+            if r.get("reported", {}).get("outcome") != "complete":
+                continue
+            v = fn(r)
+            if v is not None and v > 0:
+                per_job[r.get("job", "0")].append(v)
+        return {j: median(vs) for j, vs in per_job.items()}
+
+    n_entries = len(entries)
+    col_xs = [0.020, 0.510]
+    card_w = 0.470
+    ax_left_off = 0.068
+    ax_w_frac = card_w - 0.088
+    x_lo = -0.45
+    x_hi = max(1.0, n_entries - 1) + max(1.35, 0.20 * n_entries)
+    ax_w_in = FIG_W * ax_w_frac
+    step_in = ax_w_in / (x_hi - x_lo) if n_entries > 1 else ax_w_in
+    min_gap_in = 0.24
+    min_step = max(1, math.ceil(min_gap_in / step_in))
+
+    if n_entries <= 1:
+        tick_idxs = [0]
+    elif min_step == 1:
+        tick_idxs = list(range(n_entries))
+    else:
+        selected = {0, n_entries - 1}
+        for v_idx, _ in reversed(version_markers):
+            if all(abs(v_idx - s) >= min_step for s in selected):
+                selected.add(v_idx)
+        while True:
+            ordered = sorted(selected)
+            added = False
+            for a, b in zip(ordered, ordered[1:]):
+                if b - a >= 2 * min_step:
+                    mid = (a + b) // 2
+                    if mid - a >= min_step and b - mid >= min_step:
+                        selected.add(mid)
+                        added = True
+            if not added:
+                break
+        tick_idxs = sorted(selected)
+
+    first_d = datetime.fromisoformat(entries[0]["date"]).strftime("%d.%m.%Y")
+    last_d = datetime.fromisoformat(entries[-1]["date"]).strftime("%d.%m.%Y")
+
+    for theme in ("dark", "light"):
+        fh = 14.0
+        fig, t = _new_fig(fh, theme)
+        _draw_banner(
+            fig,
+            f"PAIRED RELATIVE TRENDS  ·  {len(entries)} PUBLISHED CI CAMPAIGNS ({first_d} – {last_d})",
+            "% vs Same-VM Reference (0%) · Runner Shifts Cancelled",
+            t,
+        )
+
+        chrome_all = [
+            ("GM", "graphite-meter", "chrome", t["family"]["gm1"], "o", "-"),
+            ("LS Go", "librespeed-go", "chrome", t["family"]["lsg"], "^", "-"),
+            ("LS Rust", "librespeed-rust", "chrome", t["family"]["lsr"], "s", "-"),
+            ("LS PHP", "librespeed", "chrome", t["family"]["ls"], "X", "--"),
+            ("OST", "openspeedtest", "chrome", t["family"]["ost"], "D", "-"),
+        ]
+        chrome_anchors = [
+            ("openspeedtest", "chrome"),
+            ("librespeed-go", "chrome"),
+            ("librespeed-rust", "chrome"),
+            ("librespeed", "chrome"),
+        ]
+        native_series = [
+            ("GM Term.", "graphite-meter-client", None, t["family"]["gm1"], "o", "-"),
+            ("iperf3 (0%)", "iperf3", None, t["family"]["ip"], "s", "--"),
+            ("LS CLI", "librespeed-cli", None, t["family"]["ls"], "^", "-"),
+        ]
+        cpu_series = [
+            ("GM Term.", "graphite-meter-client", None, t["family"]["gm1"], "D", "--"),
+            ("GM Chr", "graphite-meter", "chrome", t["family"]["gm2"], "o", "-"),
+            ("OST (0%)", "openspeedtest", "chrome", t["family"]["ost"], "v", "-"),
+            ("LS Rust", "librespeed-rust", "chrome", t["family"]["lsr"], "s", "-"),
+            ("iperf3", "iperf3", None, t["family"]["ip"], "P", ":"),
+        ]
+        ram_series = [
+            ("GM Chr", "graphite-meter", "chrome", t["family"]["gm1"], "o", "-"),
+            ("GM Term.", "graphite-meter-client", None, t["family"]["gm2"], "D", "--"),
+            ("iperf3 (0%)", "iperf3", None, t["family"]["ip"], "P", ":"),
+            ("LS Rust", "librespeed-rust", "chrome", t["family"]["lsr"], "s", "-"),
+            ("OST Chr", "openspeedtest", "chrome", t["family"]["ost"], "v", "-"),
+        ]
+        panels = [
+            ("1. Unshaped DL · Chrome", "0% = peer med · higher →", UNCAPPED, dl_gbps, chrome_all, chrome_anchors, False, 5.0),
+            ("2. Unshaped UL · Native", "0% = iperf3 · higher →", UNCAPPED, ul_gbps, native_series, [("iperf3", None)], False, 5.0),
+            ("3. 10G UL · Chrome", "0% = peer med · higher →", FAST, ul_gbps, chrome_all, chrome_anchors, False, 5.0),
+            ("4. 1G Server DL CPU", "0% = OST · ← lower", PLAIN, srv_cpu("down"), cpu_series, [("openspeedtest", "chrome")], True, 5.0),
+            ("5. 1G Server UL CPU", "0% = OST · ← lower", PLAIN, srv_cpu("up"), cpu_series, [("openspeedtest", "chrome")], True, 5.0),
+            ("6. 1G Peak Server RAM", "0% = iperf3 · ← lower", PLAIN, mem_mb, ram_series, [("iperf3", None)], False, 2.5),
+        ]
+
+        row_h = 4.10
+        row_gap = 0.20
+        top_in = fh - 0.80
+        last_x = len(entries) - 1
+
+        for idx, (ptitle, dir_txt, scen, fn, series_spec, ref_keys, phase_note, band_pct) in enumerate(panels):
+            r_idx, c_idx = divmod(idx, 2)
+            cx = col_xs[c_idx]
+            cy = top_in - (r_idx + 1) * row_h - r_idx * row_gap
+            _draw_card(fig, cx, cy, card_w, row_h, t, title=ptitle, direction=dir_txt)
+            bot_pad = 1.00 if r_idx == 2 else 0.86
+            ax = _add_ax(fig, cx + ax_left_off, cy + bot_pad, ax_w_frac, row_h - bot_pad - 0.44, t, "y")
+            ax.grid(axis="x", color=t["grid"], linewidth=0.5, alpha=0.5, zorder=0)
+            ax.axhspan(-band_pct, band_pct, color=t["good_band"], alpha=0.68 if theme == "dark" else 0.58, zorder=0)
+            ax.axhline(0.0, color=t["muted"], linewidth=1.2, linestyle="-", alpha=0.85, zorder=1)
+            for v_idx, _ in version_markers:
+                if v_idx > 0:
+                    ax.axvline(v_idx, color=t["divider"], linestyle=":", linewidth=1.0, zorder=1)
+
+            all_keys = {(tool, br) for _, tool, br, _, _, _ in series_spec} | set(ref_keys)
+            all_vm = [{} for _ in entries]
+            for i, e in enumerate(entries):
+                for key in all_keys:
+                    all_vm[i][key] = per_vm_map(e["runs"], scen, key[0], key[1], fn)
+
+            all_y, end_labels = [], []
+            first_valid = None
+            for slbl, tool, br, col, mk, ls in series_spec:
+                xs_full = np.arange(len(entries), dtype=float)
+                ys_full = np.full(len(entries), np.nan)
+                lo_full = np.full(len(entries), np.nan)
+                hi_full = np.full(len(entries), np.nan)
+                for i in range(len(entries)):
+                    vm_t = all_vm[i][(tool, br)]
+                    if not vm_t:
+                        continue
+                    rel_vals = []
+                    for j, val in vm_t.items():
+                        rvals = [all_vm[i][rk][j] for rk in ref_keys if j in all_vm[i][rk]]
+                        if rvals:
+                            ref_v = median(rvals)
+                            if ref_v > 0:
+                                rel_vals.append(100.0 * (val / ref_v - 1.0))
+                    if rel_vals:
+                        sp = spread(rel_vals)
+                        ys_full[i], lo_full[i], hi_full[i] = sp[0], sp[1], sp[2]
+                        all_y.extend([sp[1], sp[2]])
+                        if first_valid is None or i < first_valid:
+                            first_valid = i
+                if np.all(np.isnan(ys_full)):
+                    continue
+                valid = ~np.isnan(ys_full)
+                if np.any(valid):
+                    ax.vlines(xs_full[valid], lo_full[valid], hi_full[valid], color=col,
+                              alpha=0.34 if theme == "dark" else 0.30, linewidth=1.2, zorder=2)
+                is_gm = tool.startswith("graphite-meter")
+                ax.plot(xs_full, ys_full, color=col, linestyle=ls, linewidth=2.5 if is_gm else 1.7,
+                        marker=mk, markersize=5.4 if is_gm else 4.2, alpha=1.0 if is_gm else 0.85,
+                        markeredgecolor=t["card"], markeredgewidth=0.7, label=slbl, zorder=5 if is_gm else 3)
+                if not np.isnan(ys_full[last_x]):
+                    lv = float(ys_full[last_x])
+                    txt = f"{lv:+.1f}%" if abs(round(lv, 1)) > 0 else "0.0%"
+                    end_labels.append((lv, txt, col))
+
+            y_min = min([-band_pct * 2.5, *(all_y or [-15.0])])
+            y_max = max([band_pct * 2.5, *(all_y or [15.0])])
+            span = max(20.0, y_max - y_min)
+            y_lo = y_min - span * 0.14
+            y_hi = y_max + span * 0.36
+            ax.set_ylim(y_lo, y_hi)
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+.0f}%" if abs(v) >= 0.5 else "0%"))
+            y_span = y_hi - y_lo
+            placed = _deconflict_labels(end_labels, y_lo + y_span * 0.05, y_hi - y_span * 0.06, y_span * 0.105)
+            for orig_y, adj_y, txt, col in placed:
+                if abs(adj_y - orig_y) > y_span * 0.015:
+                    ax.plot([last_x + 0.08, last_x + 0.24], [orig_y, adj_y], color=col, alpha=0.5, linewidth=0.8, zorder=3)
+                ax.text(last_x + 0.27, adj_y, txt, va="center", ha="left", fontsize=8.1,
+                        family="DejaVu Sans Mono", color=col, weight="bold")
+
+            if phase_note and first_valid and first_valid > 0:
+                ax.axvspan(x_lo, first_valid - 0.35, color=t["card_alt"], alpha=0.90, zorder=1)
+                ax.text((x_lo + first_valid - 0.35) / 2, 0.42, "Phase CPU\nadded\nNov 2026",
+                        transform=ax.get_xaxis_transform(), ha="center", va="center",
+                        fontsize=8.3, color=t["faint"], style="italic")
+
+            ax.set_xticks(tick_idxs)
+            ax.set_xticklabels(
+                [x_labels[i] for i in tick_idxs],
+                fontsize=7.6, color=t["muted"], rotation=40, ha="right", rotation_mode="anchor",
+            )
+            ax.tick_params(axis="x", length=3, width=0.7, color=t["divider"], pad=2)
+            ax.set_xlim(x_lo, x_hi)
+            if r_idx == 2:
+                ax.set_xlabel("Campaign (chronological order; unequal intervals)", fontsize=8.0, color=t["muted"], labelpad=4)
+            leg = ax.legend(loc="upper left", frameon=True, facecolor=t["card"], framealpha=0.94,
+                            edgecolor=t["border"], fontsize=7.6, ncol=3 if len(series_spec) > 3 else 2,
+                            handlelength=1.4, borderpad=0.35, labelspacing=0.22, columnspacing=0.75)
+            for text in leg.get_texts():
+                text.set_color(t["text"])
+
+        fig.text(
+            0.020, 0.08 / fh,
+            "Paired within each VM: % difference vs that panel's same-VM reference (0% = peer median, iperf3, or OST). Cancels runner CPU/kernel shifts while keeping inter-tool gaps.",
+            color=t["muted"], fontsize=7.5, va="bottom", ha="left",
+        )
+        fig.savefig(f"{out_stem}-{theme}.png", dpi=185, facecolor=t["bg"])
+        plt.close(fig)
+    return entries
