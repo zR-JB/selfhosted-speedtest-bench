@@ -93,13 +93,13 @@ Automatically updated after every full 15-job GitHub runner campaign (**16 campa
   <img src="results/history-trends-light.png" alt="Throughput, accuracy and server resource trends across all published GitHub runner campaigns." width="100%">
 </picture>
 
-### Hardware-normalized relative trends (0% = tool baseline)
+### Paired relative trends (0% = same-VM reference)
 
-GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), which moves raw numbers up and down even for tools that never updated. To isolate actual software changes, each VM's measurements are normalized against the median ratio of unchanging peer anchor tools measured on that **exact same VM**, then indexed to **0%** at each tool's first campaign. Unchanging peers remaining near 0% directly show the residual noise floor.
+GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), which moves raw numbers up and down even for tools that never updated. To cancel runner shifts while preserving the real performance gaps between tools, each tool is expressed as a **% difference against the panel's reference on that exact same VM** (`0%` = peer median on Chrome throughput, `iperf3` on native upload and server RAM, `OpenSpeedTest` on 1 Gbit/s server CPU). Unchanging peers stay flat at their true relative offsets while genuine software changes step cleanly across releases.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/history-relative-dark.png">
-  <img src="results/history-relative-light.png" alt="Hardware-normalized relative % change vs baseline across all published GitHub runner campaigns." width="100%">
+  <img src="results/history-relative-light.png" alt="Same-VM paired relative % difference vs panel reference across all published GitHub runner campaigns." width="100%">
 </picture>
 <!-- historic-trends-end -->
 

@@ -1834,7 +1834,7 @@ def render_historic_trends(results_root, out_stem):
 
 
 def render_relative_trends(results_root, out_stem):
-    """Render 6-panel hardware-normalized relative trends (0% = tool's first campaign, runner noise cancelled via within-VM peer anchors)."""
+    """Render 6-panel same-VM relative trends (% vs panel reference anchor = 0%) to cancel runner shifts while preserving inter-tool gaps."""
     entries = []
     for d in sorted(Path(results_root).glob("*-ci-run-*")):
         if d.is_dir():
@@ -1940,8 +1940,8 @@ def render_relative_trends(results_root, out_stem):
         fig, t = _new_fig(fh, theme)
         _draw_banner(
             fig,
-            f"HARDWARE-NORMALIZED RELATIVE TRENDS  ·  {len(entries)} PUBLISHED CI CAMPAIGNS ({first_d} – {last_d})",
-            "% Change vs Tool Baseline (0%) · Runner Shifts Cancelled",
+            f"PAIRED RELATIVE TRENDS  ·  {len(entries)} PUBLISHED CI CAMPAIGNS ({first_d} – {last_d})",
+            "% vs Same-VM Reference (0%) · Runner Shifts Cancelled",
             t,
         )
 
@@ -1960,36 +1960,30 @@ def render_relative_trends(results_root, out_stem):
         ]
         native_series = [
             ("GM Term.", "graphite-meter-client", None, t["family"]["gm1"], "o", "-"),
-            ("iperf3 (ref)", "iperf3", None, t["family"]["ip"], "s", "--"),
+            ("iperf3 (0%)", "iperf3", None, t["family"]["ip"], "s", "--"),
             ("LS CLI", "librespeed-cli", None, t["family"]["ls"], "^", "-"),
         ]
-        native_anchors = [("iperf3", None), ("librespeed-cli", None)]
         cpu_series = [
             ("GM Term.", "graphite-meter-client", None, t["family"]["gm1"], "D", "--"),
             ("GM Chr", "graphite-meter", "chrome", t["family"]["gm2"], "o", "-"),
-            ("OST Chr", "openspeedtest", "chrome", t["family"]["ost"], "v", "-"),
+            ("OST (0%)", "openspeedtest", "chrome", t["family"]["ost"], "v", "-"),
             ("LS Rust", "librespeed-rust", "chrome", t["family"]["lsr"], "s", "-"),
             ("iperf3", "iperf3", None, t["family"]["ip"], "P", ":"),
-        ]
-        cpu_anchors = [
-            ("openspeedtest", "chrome"),
-            ("librespeed-rust", "chrome"),
-            ("iperf3", None),
         ]
         ram_series = [
             ("GM Chr", "graphite-meter", "chrome", t["family"]["gm1"], "o", "-"),
             ("GM Term.", "graphite-meter-client", None, t["family"]["gm2"], "D", "--"),
+            ("iperf3 (0%)", "iperf3", None, t["family"]["ip"], "P", ":"),
             ("LS Rust", "librespeed-rust", "chrome", t["family"]["lsr"], "s", "-"),
             ("OST Chr", "openspeedtest", "chrome", t["family"]["ost"], "v", "-"),
-            ("iperf3", "iperf3", None, t["family"]["ip"], "P", ":"),
         ]
         panels = [
-            ("1. Unshaped Download · Chrome", "higher →", UNCAPPED, dl_gbps, chrome_all, chrome_anchors, False, 5.0),
-            ("2. Unshaped Upload · Native", "higher →", UNCAPPED, ul_gbps, native_series, native_anchors, False, 5.0),
-            ("3. 10 Gbit/s Upload · Chrome", "higher →", FAST, ul_gbps, chrome_all, chrome_anchors, False, 5.0),
-            ("4. Server Download CPU · 1 Gbit/s", "← lower", PLAIN, srv_cpu("down"), cpu_series, cpu_anchors, True, 5.0),
-            ("5. Server Upload CPU · 1 Gbit/s", "← lower", PLAIN, srv_cpu("up"), cpu_series, cpu_anchors, True, 5.0),
-            ("6. Peak Server RAM · 1 Gbit/s", "← lower", PLAIN, mem_mb, ram_series, cpu_anchors, False, 2.0),
+            ("1. Unshaped DL · Chrome", "0% = peer med · higher →", UNCAPPED, dl_gbps, chrome_all, chrome_anchors, False, 5.0),
+            ("2. Unshaped UL · Native", "0% = iperf3 · higher →", UNCAPPED, ul_gbps, native_series, [("iperf3", None)], False, 5.0),
+            ("3. 10G UL · Chrome", "0% = peer med · higher →", FAST, ul_gbps, chrome_all, chrome_anchors, False, 5.0),
+            ("4. 1G Server DL CPU", "0% = OST · ← lower", PLAIN, srv_cpu("down"), cpu_series, [("openspeedtest", "chrome")], True, 5.0),
+            ("5. 1G Server UL CPU", "0% = OST · ← lower", PLAIN, srv_cpu("up"), cpu_series, [("openspeedtest", "chrome")], True, 5.0),
+            ("6. 1G Peak Server RAM", "0% = iperf3 · ← lower", PLAIN, mem_mb, ram_series, [("iperf3", None)], False, 2.5),
         ]
 
         row_h = 4.10
@@ -1997,7 +1991,7 @@ def render_relative_trends(results_root, out_stem):
         top_in = fh - 0.80
         last_x = len(entries) - 1
 
-        for idx, (ptitle, dir_txt, scen, fn, series_spec, anchors, phase_note, band_pct) in enumerate(panels):
+        for idx, (ptitle, dir_txt, scen, fn, series_spec, ref_keys, phase_note, band_pct) in enumerate(panels):
             r_idx, c_idx = divmod(idx, 2)
             cx = col_xs[c_idx]
             cy = top_in - (r_idx + 1) * row_h - r_idx * row_gap
@@ -2005,59 +1999,44 @@ def render_relative_trends(results_root, out_stem):
             bot_pad = 1.00 if r_idx == 2 else 0.86
             ax = _add_ax(fig, cx + ax_left_off, cy + bot_pad, ax_w_frac, row_h - bot_pad - 0.44, t, "y")
             ax.grid(axis="x", color=t["grid"], linewidth=0.5, alpha=0.5, zorder=0)
-            ax.axhspan(-band_pct, band_pct, color=t["good_band"], alpha=0.72 if theme == "dark" else 0.62, zorder=0)
+            ax.axhspan(-band_pct, band_pct, color=t["good_band"], alpha=0.68 if theme == "dark" else 0.58, zorder=0)
             ax.axhline(0.0, color=t["muted"], linewidth=1.2, linestyle="-", alpha=0.85, zorder=1)
             for v_idx, _ in version_markers:
                 if v_idx > 0:
                     ax.axvline(v_idx, color=t["divider"], linestyle=":", linewidth=1.0, zorder=1)
 
-            # Build per-VM maps across all campaigns for every series and anchor
-            all_keys = {(tool, br) for _, tool, br, _, _, _ in series_spec} | set(anchors)
+            all_keys = {(tool, br) for _, tool, br, _, _, _ in series_spec} | set(ref_keys)
             all_vm = [{} for _ in entries]
             for i, e in enumerate(entries):
                 for key in all_keys:
                     all_vm[i][key] = per_vm_map(e["runs"], scen, key[0], key[1], fn)
 
-            # Anchor scale reference = median across campaigns so ratios are unitless around 1.0
-            anchor_ref = {}
-            for a in anchors:
-                vals = [median(all_vm[i][a].values()) for i in range(len(entries)) if all_vm[i][a]]
-                if vals:
-                    anchor_ref[a] = median(vals)
-
             all_y, end_labels = [], []
             first_valid = None
             for slbl, tool, br, col, mk, ls in series_spec:
                 xs_full = np.arange(len(entries), dtype=float)
-                raw_meds = [None] * len(entries)
-                raw_spreads = [None] * len(entries)
+                ys_full = np.full(len(entries), np.nan)
+                lo_full = np.full(len(entries), np.nan)
+                hi_full = np.full(len(entries), np.nan)
                 for i in range(len(entries)):
                     vm_t = all_vm[i][(tool, br)]
                     if not vm_t:
                         continue
-                    adj_vals = []
+                    rel_vals = []
                     for j, val in vm_t.items():
-                        ratios = [all_vm[i][a][j] / anchor_ref[a] for a in anchors if j in all_vm[i][a] and a in anchor_ref]
-                        if ratios:
-                            adj_vals.append(val / median(ratios))
-                    if adj_vals:
-                        sp = spread(adj_vals)
-                        raw_meds[i] = sp[0]
-                        raw_spreads[i] = sp
+                        rvals = [all_vm[i][rk][j] for rk in ref_keys if j in all_vm[i][rk]]
+                        if rvals:
+                            ref_v = median(rvals)
+                            if ref_v > 0:
+                                rel_vals.append(100.0 * (val / ref_v - 1.0))
+                    if rel_vals:
+                        sp = spread(rel_vals)
+                        ys_full[i], lo_full[i], hi_full[i] = sp[0], sp[1], sp[2]
+                        all_y.extend([sp[1], sp[2]])
                         if first_valid is None or i < first_valid:
                             first_valid = i
-                base = next((v for v in raw_meds if v is not None and v > 0), None)
-                if base is None:
+                if np.all(np.isnan(ys_full)):
                     continue
-                ys_full = np.full(len(entries), np.nan)
-                lo_full = np.full(len(entries), np.nan)
-                hi_full = np.full(len(entries), np.nan)
-                for i, sp in enumerate(raw_spreads):
-                    if sp is not None:
-                        ys_full[i] = 100.0 * (sp[0] / base - 1.0)
-                        lo_full[i] = 100.0 * (sp[1] / base - 1.0)
-                        hi_full[i] = 100.0 * (sp[2] / base - 1.0)
-                        all_y.extend([lo_full[i], hi_full[i]])
                 valid = ~np.isnan(ys_full)
                 if np.any(valid):
                     ax.vlines(xs_full[valid], lo_full[valid], hi_full[valid], color=col,
@@ -2075,7 +2054,7 @@ def render_relative_trends(results_root, out_stem):
             y_max = max([band_pct * 2.5, *(all_y or [15.0])])
             span = max(20.0, y_max - y_min)
             y_lo = y_min - span * 0.14
-            y_hi = y_max + span * 0.34  # room for legend at upper left
+            y_hi = y_max + span * 0.36
             ax.set_ylim(y_lo, y_hi)
             ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+.0f}%" if abs(v) >= 0.5 else "0%"))
             y_span = y_hi - y_lo
@@ -2109,8 +2088,8 @@ def render_relative_trends(results_root, out_stem):
 
         fig.text(
             0.020, 0.08 / fh,
-            "Within-VM peer-anchor estimator: each VM's score is divided by the median peer-anchor ratio on that VM, then indexed to 0% at campaign 1. Band = ±5% (±2% RAM).",
-            color=t["muted"], fontsize=7.6, va="bottom", ha="left",
+            "Paired within each VM: % difference vs that panel's same-VM reference (0% = peer median, iperf3, or OST). Cancels runner CPU/kernel shifts while keeping inter-tool gaps.",
+            color=t["muted"], fontsize=7.5, va="bottom", ha="left",
         )
         fig.savefig(f"{out_stem}-{theme}.png", dpi=185, facecolor=t["bg"])
         plt.close(fig)
