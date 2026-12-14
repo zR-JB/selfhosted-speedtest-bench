@@ -976,6 +976,8 @@ if not args.from_archive:
     )
 # Render historic trends AFTER writing provenance.json & measurements.json.gz so new campaigns appear immediately.
 history_entries = charts.render_historic_trends(Path("results"), Path("results/history-trends")) if not historical else []
+if history_entries:
+    charts.render_relative_trends(Path("results"), Path("results/history-relative"))
 scenario_labels = {
     "accuracy-100": "100 Mbit/s", PLAIN: "1 Gbit/s", FAST: "10 Gbit/s",
     "accuracy-25000": "25 Gbit/s", "accuracy-40000": "40 Gbit/s", FIFO: "Deep FIFO",
@@ -1047,6 +1049,13 @@ if not historical:
             f"from **{first_d}** to **{last_d}**). Each point is the campaign median of VM medians; vertical ticks show "
             "the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions.\n\n"
             + picture_figure("history-trends", "Throughput, accuracy and server resource trends across all published GitHub runner campaigns.", base="results")
+            + "\n\n### Hardware-normalized relative trends (0% = tool baseline)\n\n"
+            + "GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), "
+            + "which moves raw numbers up and down even for tools that never updated. To isolate actual software changes, "
+            + "each VM's measurements are normalized against the median ratio of unchanging peer anchor tools measured on "
+            + "that **exact same VM**, then indexed to **0%** at each tool's first campaign. Unchanging peers remaining "
+            + "near 0% directly show the residual noise floor.\n\n"
+            + picture_figure("history-relative", "Hardware-normalized relative % change vs baseline across all published GitHub runner campaigns.", base="results")
             + "\n<!-- historic-trends-end -->"
         )
         if "<!-- historic-trends-start -->" in updated and "<!-- historic-trends-end -->" in updated:

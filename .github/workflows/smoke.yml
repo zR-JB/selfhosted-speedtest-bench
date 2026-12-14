@@ -77,7 +77,8 @@ jobs:
           latest=$(ls -d results/*-ci-run-* | sort | tail -n 1)
           run_id=${latest##*-ci-run-}
           python3 bench/report.py "$run_id" --from-archive --rerender
-          for f in results/history-trends-dark.png results/history-trends-light.png; do
+          for f in results/history-trends-dark.png results/history-trends-light.png \
+                   results/history-relative-dark.png results/history-relative-light.png; do
             test -s "$f"
           done
           for f in chart-throughput-dark chart-throughput-light \

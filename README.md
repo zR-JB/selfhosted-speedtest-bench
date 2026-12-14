@@ -92,6 +92,15 @@ Automatically updated after every full 15-job GitHub runner campaign (**16 campa
   <source media="(prefers-color-scheme: dark)" srcset="results/history-trends-dark.png">
   <img src="results/history-trends-light.png" alt="Throughput, accuracy and server resource trends across all published GitHub runner campaigns." width="100%">
 </picture>
+
+### Hardware-normalized relative trends (0% = tool baseline)
+
+GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), which moves raw numbers up and down even for tools that never updated. To isolate actual software changes, each VM's measurements are normalized against the median ratio of unchanging peer anchor tools measured on that **exact same VM**, then indexed to **0%** at each tool's first campaign. Unchanging peers remaining near 0% directly show the residual noise floor.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/history-relative-dark.png">
+  <img src="results/history-relative-light.png" alt="Hardware-normalized relative % change vs baseline across all published GitHub runner campaigns." width="100%">
+</picture>
 <!-- historic-trends-end -->
 
 ## What runs
