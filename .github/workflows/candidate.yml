@@ -60,7 +60,7 @@ jobs:
         build: ${{ fromJSON(needs.plan.outputs.builds) }}
     name: build (${{ matrix.build.id }}, ${{ matrix.build.ref }})
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zR-JB/graphite-meter
           ref: ${{ matrix.build.ref }}
@@ -93,7 +93,7 @@ jobs:
             --build-arg VERSION="0.0.0-$ID" --build-arg PROFILE="$PROFILE" --build-arg TUI_PLATFORM=linux/amd64 \
             --output "type=local,dest=$RUNNER_TEMP/client" .
           cp "$RUNNER_TEMP/client/graphite-meter-client_0.0.0-${ID}_linux_amd64.tar.gz" "$RUNNER_TEMP/image/$ID-client.tar.gz"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.build.id }}
           path: ${{ runner.temp }}/image
@@ -107,13 +107,13 @@ jobs:
       matrix:
         job: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Host tools
         run: sudo apt-get install -y --no-install-recommends ethtool
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: image-*
           merge-multiple: true
@@ -184,7 +184,7 @@ jobs:
           --strict --require-complete graphite-meter
           --seed "$(( (GITHUB_RUN_ID * 100 + ${{ matrix.job }}) % 1000000000 ))"
           --out "$PWD/results/job-${{ matrix.job }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: job-${{ matrix.job }}
@@ -195,11 +195,11 @@ jobs:
     if: always() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: job-*
           path: results
@@ -208,7 +208,7 @@ jobs:
           dirs=(results/job-*)
           [[ -e ${dirs[0]} ]] || dirs=(results)
           { node bench/summarize.js "${dirs[@]}"; echo; node bench/phases.js "${dirs[@]}"; } | tee summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: summary
           path: summary.md
