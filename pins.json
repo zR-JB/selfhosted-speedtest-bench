@@ -2,8 +2,8 @@
   "tools": {
     "graphite-meter": {
       "name": "Graphite Meter",
-      "version": "0.14.13",
-      "image": "ghcr.io/zr-jb/graphite-meter:0.14.13@sha256:7251e1feb772f1ea5614de2a2b5c2c976ebae5414f7bc9334723be790f5bb50a",
+      "version": "0.14.14",
+      "image": "ghcr.io/zr-jb/graphite-meter:0.14.14@sha256:460116a11101410c04f468125f10c3152e8e095fba6a427c89b3c24c009a24d1",
       "port": 7246,
       "env": {},
       "source": "https://github.com/zR-JB/graphite-meter",
@@ -45,8 +45,8 @@
     },
     "librespeed": {
       "name": "LibreSpeed",
-      "version": "6.3.2",
-      "image": "ghcr.io/librespeed/speedtest:latest@sha256:0df6e5fd7eadbc18e01ebc83d077baddd717a1edab63e401c0bf482758f1345b",
+      "version": "6.3.3",
+      "image": "ghcr.io/librespeed/speedtest:latest@sha256:9f42e1aa647d0b49d21b31803b94f52286972935e8da7989d0f47ce70d345297",
       "port": 8080,
       "env": {},
       "source": "https://github.com/librespeed/speedtest",
@@ -387,15 +387,15 @@
   },
   "browsers": {
     "chrome": {
-      "version": "159.0.8154.59",
-      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-linux64.zip",
-      "sha256": "90a50ae501264dcba9ebacf3986475a8ca4fc42c455d06e431da85bea4cca423",
+      "version": "159.0.8154.112",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip",
+      "sha256": "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb",
       "binary": "chrome-linux64/chrome"
     },
     "firefox": {
-      "version": "162.0",
-      "url": "https://ftp.mozilla.org/pub/firefox/releases/162.0/linux-x86_64/en-US/firefox-162.0.tar.xz",
-      "sha256": "3cd015b2a42a2ae679680bfc711c3fcc1e18efc76c0c1a91e3a020b5a1747c03",
+      "version": "162.0.1",
+      "url": "https://ftp.mozilla.org/pub/firefox/releases/162.0.1/linux-x86_64/en-US/firefox-162.0.1.tar.xz",
+      "sha256": "0bba1f8c3c0187f1a1fff7de07ff4eb25a6524eb8ed2de8d638a2eed1e310d1a",
       "binary": "firefox/firefox"
     }
   },
@@ -403,13 +403,13 @@
   "clients": {
     "graphite-meter-client": {
       "name": "Graphite Meter terminal client",
-      "version": "0.14.13",
+      "version": "0.14.14",
       "server": "graphite-meter",
       "release": {
-        "url": "https://github.com/zR-JB/graphite-meter/releases/download/v0.14.13/graphite-meter-client_0.14.13_linux_amd64.tar.gz",
-        "sha256": "d8f40f54168837d1dce87dd66fd6bf12dff1c80f7dd205fe729588c915e6f5cc",
+        "url": "https://github.com/zR-JB/graphite-meter/releases/download/v0.14.14/graphite-meter-client_0.14.14_linux_amd64.tar.gz",
+        "sha256": "4a326a2e1632256a9a302abd3f6db3a2427f5a3d0207f37351e64c64b5ecad11",
         "command": [
-          "graphite-meter-client_0.14.13_linux_amd64/graphite-meter-client",
+          "graphite-meter-client_0.14.14_linux_amd64/graphite-meter-client",
           "--url",
           "http://10.71.2.10:7246",
           "--report"
