@@ -1,0 +1,19 @@
+#!/bin/bash
+# run.sh BIN... ; real server behind a shaped veth path, bare receivers. Needs root.
+cd "$(dirname "$0")"; export SRV=${SRV:-1} CLI=${CLI:-2}
+unshare -n sleep 3000 & A=$!; unshare -n sleep 3000 & S=$!; unshare -n sleep 3000 & K=$!; sleep .3
+H="nsenter -t $A -n"; N="nsenter -t $S -n"; M="nsenter -t $K -n"
+$H sh -c "ip link set lo up; ip link add va type veth peer name vb netns $S; ip addr add 10.9.1.1/24 dev va; ip link set va up; ip route add default via 10.9.1.2"
+$N sh -c "ip link add vc type veth peer name vd netns $K; ip addr add 10.9.1.2/24 dev vb; ip addr add 10.9.2.1/24 dev vc; ip link set vb up; ip link set vc up; echo 1 >/proc/sys/net/ipv4/ip_forward"
+$M sh -c "ip addr add 10.9.2.2/24 dev vd; ip link set vd up; ip route add default via 10.9.2.1"
+if [ "${OFF:-1}" = 1 ]; then ethtool -K x 2>/dev/null; $H ethtool -K va tso off gso off gro off; for d in vb vc; do $N ethtool -K $d tso off gso off gro off; done; $M ethtool -K vd tso off gso off gro off; fi >/dev/null 2>&1
+$N tc qdisc add dev vc root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vc parent 1: fq_codel
+$M tc qdisc add dev vd root netem delay ${RTT:-20}ms limit 100000
+for r in $(seq ${REPS:-3}); do for bin in "$@"; do
+ if [ $bin = nginx ]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m nginx-tmp 10.9.2.2 5000 0 ${SECS:-6.5}; $H taskset -c $SRV ./m tmp 10.9.2.2 5000 1024 40 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
+ GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
+ if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & fi
+ $M taskset -c $CLI python3 -I lanes.py ${LANES:-6} ${SECS:-6.5} $P $bin; kill $P; sleep .3
+ if [ -n "$PERF" ]; then sleep .5; for c in graphite-meter swapper; do echo "== $bin $c"; perf report -i /tmp/p.$bin --no-children -g none --sort sym --comm "$c${PERFX}" --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -${TOP:-45}; done; perf report -i /tmp/p.$bin --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head; cp /tmp/p.$bin ../out/ 2>/dev/null; fi
+done; done
+kill $A $S $K
