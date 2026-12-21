@@ -12,8 +12,9 @@ $M tc qdisc add dev vd root netem delay ${RTT:-20}ms limit 100000
 for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  if [ $bin = nginx ]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m nginx-tmp 10.9.2.2 5000 0 ${SECS:-6.5}; $H taskset -c $SRV ./m tmp 10.9.2.2 5000 1024 40 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
  GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
+ [ -n "$TRACE" ] && timeout -s INT ${PERFS:-1.6} perf trace -s -p $P -o /tmp/t.$bin &
  if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & fi
- $M taskset -c $CLI python3 -I lanes.py ${LANES:-6} ${SECS:-6.5} $P $bin; kill $P; sleep .3
- if [ -n "$PERF" ]; then sleep .5; for c in graphite-meter swapper; do echo "== $bin $c"; perf report -i /tmp/p.$bin --no-children -g none --sort sym --comm "$c${PERFX}" --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -${TOP:-45}; done; perf report -i /tmp/p.$bin --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head; cp /tmp/p.$bin ../out/ 2>/dev/null; fi
+ $M taskset -c $CLI python3 -I lanes.py ${LANES:-6} ${SECS:-6.5} $P $bin; kill $P; sleep .3; [ -n "$TRACE" ] && grep -v '^$' /tmp/t.$bin | head -40
+ if [ -n "$PERF" ]; then sleep .5; perf report -i /tmp/p.$bin --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -6; for c in gm-worker-0 swapper; do echo "== $bin $c"; perf report -i /tmp/p.$bin --no-children -g none --sort sym --comm $c --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -${TOP:-50}; done; echo "== $bin callers"; perf report -i /tmp/p.$bin --children -g none --sort sym --comm gm-worker-0 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -70; fi
 done; done
 kill $A $S $K
