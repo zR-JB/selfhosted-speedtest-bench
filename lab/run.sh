@@ -10,7 +10,7 @@ if [ "${OFF:-1}" = 1 ]; then ethtool -K x 2>/dev/null; $H ethtool -K va tso off 
 $N tc qdisc add dev vc root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vc parent 1: fq_codel
 $M tc qdisc add dev vd root netem delay ${RTT:-20}ms limit 100000
 for r in $(seq ${REPS:-3}); do for bin in "$@"; do
- if [ $bin = nginx ]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m nginx-tmp 10.9.2.2 5000 0 ${SECS:-6.5}; $H taskset -c $SRV ./m tmp 10.9.2.2 5000 1024 40 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
+ if [[ $bin == m,* ]]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m ${bin#m,} 10.9.2.2 5000 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
  GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
  [ -n "$TRACE" ] && timeout -s INT ${PERFS:-1.6} perf trace -s -p $P -o /tmp/t.$bin &
  if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & fi
