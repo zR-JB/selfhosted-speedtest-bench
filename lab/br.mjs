@@ -4,7 +4,7 @@ const kind = process.argv[2], env = process.env, sleep = (ms) => new Promise((r)
 const chrome = spawn("google-chrome", [`--user-data-dir=/tmp/gm-prof${process.pid}`, "--remote-debugging-port=9222", "--no-first-run", "--no-default-browser-check", "--no-sandbox", "--window-size=1280,900", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 await new Promise((r) => { let l = ""; chrome.stderr.on("data", (c) => /DevTools listening/.test((l += c)) && r()); });
 const ws = new WebSocket((await (await fetch("http://127.0.0.1:9222/json/list")).json()).find((t) => t.type === "page").webSocketDebuggerUrl);
-await new Promise((r) => (ws.onopen = r));
+await new Promise((r) => (ws.onopen = r)); await sleep(12000); // Chrome is still starting for a while, whoever is measured
 let id = 0; const wait = new Map(); ws.onmessage = ({ data }) => { const m = JSON.parse(data); wait.get(m.id)?.(m.result); };
 const send = (method, params) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
 const js = async (e) => (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true }))?.result?.value;
