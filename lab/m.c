@@ -82,6 +82,22 @@ static void excess(int i, long high, long ms10, long low) {
   if (h < low * 3 / 2) h = low * 3 / 2;
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+// Y:HIGH_K:HIGH_MS10:LOW_K:FLOOR_MS10 : X with a refill floor that also lasts at the lane's rate.
+static long floor10;
+static void lasting(int i, long high, long ms10, long low) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  double rate = t.tcpi_delivery_rate, bdp = rate * t.tcpi_min_rtt * 1e-6; long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, h = rate * ms10 * 1e-4, least = rate * floor10 * 1e-4; unsigned long r = ~0ul - 1;
+  int over = now() - born < 2 && !t.tcpi_total_retrans && flight > 384 << 10 && flight > 1.5 * bdp && t.tcpi_rtt > t.tcpi_min_rtt + t.tcpi_min_rtt / 5 + 1000;
+  if (over) r = rate * 0.8;
+  if (over || paced[i]) setsockopt(s[i], SOL_SOCKET, SO_MAX_PACING_RATE, &r, 8);
+  paced[i] = over;
+  h = h < high ? high : h > 3 << 20 ? 3 << 20 : h;
+  if (least < low * 3 / 2) least = low * 3 / 2;
+  if (least > h) least = h;
+  if (flight > bdp * 1.25) h -= flight - bdp * 1.25;
+  if (h < least) h = least;
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 static double due[L];
 // D: refill to total-flight, never below flight/4. S: also hold supply while flight exceeds 3 BDP (and 1 MiB).
 static void supply(int i, long high, long low, long total, int hold) {
@@ -137,7 +153,7 @@ int main(int c, char **v) {
     struct sockaddr_in a = {AF_INET, htons(atoi(v[2])), {0}}; if (bind(l, (void *)&a, sizeof a)) return 1; listen(l, 9);
     for (;;) { int k = accept(l, 0, 0); if (!fork()) { static char b[1 << 20]; while (recv(k, b, sizeof b, MSG_TRUNC) > 0); _exit(0); } close(k); }
   }
-  char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld", &x, &y, &z); double T = atof(v[4]);
+  char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld:%ld", &x, &y, &z, &floor10); double T = atof(v[4]);
   fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); char *b = malloc(B); memset(b, 7, B); if (write(fd, b, B) != B) return 2; free(b);
   int ep = epoll_create1(0);
   double c0 = cpu(), t0 = now(); born = t0;
@@ -161,6 +177,7 @@ int main(int c, char **v) {
       for (int i = 0; i < L; i++) if (due[i] && due[i] <= now()) supply(i, x << 10, y << 10, z << 10, p == 'S' ? 3 : 2);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
         else if (p == 'X') excess(e[j].data.u32, x << 10, y, z << 10);
+        else if (p == 'Y') lasting(e[j].data.u32, x << 10, y, z << 10);
         else if (p == 'G') scaled(e[j].data.u32, x, y, z);
         else if (p == 'F' || p == 'N') final(e[j].data.u32, x << 10, y << 10, z << 10);
         else if (p == 'D' || p == 'S' || p == 'T') supply(e[j].data.u32, x << 10, y << 10, z << 10, p == 'D' ? 0 : p == 'S' ? 3 : 2);
