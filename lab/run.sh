@@ -8,9 +8,11 @@ $N sh -c "ip link add vc type veth peer name vd netns $K; ip addr add 10.9.1.2/2
 $M sh -c "ip addr add 10.9.2.2/24 dev vd; ip link set vd up; ip route add default via 10.9.2.1"
 if [ "${OFF:-1}" = 1 ]; then ethtool -K x 2>/dev/null; $H ethtool -K va tso off gso off gro off; for d in vb vc; do $N ethtool -K $d tso off gso off gro off; done; $M ethtool -K vd tso off gso off gro off; fi >/dev/null 2>&1
 $N tc qdisc add dev vc root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vc parent 1: fq_codel
+$N tc qdisc add dev vb root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vb parent 1: fq_codel
 $M tc qdisc add dev vd root netem delay ${RTT:-20}ms ${JIT} limit 100000
 [ -n "$LOSS" ] && $N tc qdisc replace dev vc parent 1: netem loss $LOSS limit 5000
 for r in $(seq ${REPS:-3}); do for bin in "$@"; do
+ if [[ $bin == m,rcv,* ]]; then (sleep .3; exec $M taskset -c $CLI ./m blast 10.9.1.1 5000 $(echo "${SECS:-6.5} + 1" | bc)) & $H taskset -c $SRV ./m rcv ${bin#m,rcv,} 5000 ${SECS:-6.5}; wait $!; continue; fi
  if [[ $bin == m,* ]]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m ${bin#m,} 10.9.2.2 5000 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
  GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
  [ -n "$TRACE" ] && timeout -s INT ${PERFS:-1.6} perf trace -s -p $P -o /tmp/t.$bin &

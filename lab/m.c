@@ -1,3 +1,4 @@
+// m blast IP PORT SECS | m rcv POLICY PORT SECS ; policies: e (epoll)  r:LOW_K  a:MS10:MAX_K (low mark lasts tenths of ms at the lane's rate)
 // m sink PORT | m POLICY IP PORT SECS ; policies: t:UNSENT_K:TICK_MS  n (nginx)  h:HIGH_K:LOW_K (own lane)  H:HIGH_K:LOW_K (all lanes)  c:HIGH_K:LOW_K:TOTAL_K (own lane, flight counted)  C: same with a pacing cap while flight is high
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -79,7 +80,44 @@ static void supply(int i, long high, long low, long total, int hold) {
   h = h < floor ? floor : h; h = h > high ? high : h;
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+static int blast(char **v) {
+  int k[L]; static char b[1 << 20]; double t0 = now(); int ep = epoll_create1(0);
+  for (int i = 0; i < L; i++) {
+    struct sockaddr_in a = {AF_INET, htons(atoi(v[3])), {inet_addr(v[2])}}; k[i] = socket(AF_INET, SOCK_STREAM, 0);
+    if (connect(k[i], (void *)&a, sizeof a)) { perror("connect"); return 1; }
+    fcntl(k[i], F_SETFL, O_NONBLOCK); unsigned lw = 512 << 10; setsockopt(k[i], IPPROTO_TCP, TCP_NOTSENT_LOWAT, &lw, 4);
+    struct epoll_event e = {EPOLLOUT, {.u32 = i}}; epoll_ctl(ep, EPOLL_CTL_ADD, k[i], &e);
+  }
+  while (now() - t0 < atof(v[4])) { struct epoll_event e[L]; int n = epoll_wait(ep, e, L, 100); for (int j = 0; j < n; j++) while (send(k[e[j].data.u32], b, sizeof b, MSG_NOSIGNAL) > 0); }
+  return 0;
+}
+static int rcv(char **v) {
+  char p = v[2][0]; long x = 0, y = 0; sscanf(v[2] + 1, ":%ld:%ld", &x, &y); double T = atof(v[4]);
+  int l = socket(AF_INET, SOCK_STREAM, 0), o = 1, k[L], ep = epoll_create1(0); long mark[L]; double at[L], seen[L]; long acc[L]; static char b[2 << 20];
+  setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &o, 4); struct sockaddr_in a = {AF_INET, htons(atoi(v[3])), {0}}; if (bind(l, (void *)&a, sizeof a)) return 1; listen(l, 9);
+  for (int i = 0; i < L; i++) { k[i] = accept(l, 0, 0); fcntl(k[i], F_SETFL, O_NONBLOCK); struct epoll_event e = {EPOLLIN | EPOLLET, {.u32 = i}}; epoll_ctl(ep, EPOLL_CTL_ADD, k[i], &e); at[i] = seen[i] = now(); acc[i] = 0; mark[i] = 1; if (p == 'r') { int m = x << 10; setsockopt(k[i], SOL_SOCKET, SO_RCVLOWAT, &m, 4); mark[i] = m; } }
+  double t0 = now(), c0 = cpu(), c1 = 0, t1 = 0, g1 = 0, tl = 0; long wakes = 0, w1 = 0; unsigned pk = 0, pks = 0;
+  while (now() - t0 < T) {
+    if (!t1 && now() - t0 > 1.5) { c1 = cpu(); g1 = tot; t1 = now(); w1 = wakes; pks = 0; }
+    struct epoll_event e[L]; int n = epoll_wait(ep, e, L, 25), hit[L] = {0}; wakes++; double t = now();
+    for (int j = 0; j < n; j++) hit[e[j].data.u32] = 1;
+    for (int i = 0; i < L; i++) {
+      if (!hit[i] && t - seen[i] < .025) continue;
+      seen[i] = t; ssize_t r; while ((r = recv(k[i], b, sizeof b, MSG_TRUNC)) > 0) { acc[i] += r; tot += r; calls++; if (r < 32768) break; }
+      if (p == 'a' && t - at[i] >= .02) {
+        long m = acc[i] / (t - at[i]) * x * 1e-4; m = m > y << 10 ? y << 10 : m < 8 << 10 ? 1 : m; at[i] = t; acc[i] = 0;
+        if (labs(m - mark[i]) > mark[i] / 4) { int q = m; setsockopt(k[i], SOL_SOCKET, SO_RCVLOWAT, &q, 4); mark[i] = m; }
+      }
+    }
+    if (t - tl > .03) { tl = t; unsigned q = 0; for (int i = 0; i < L; i++) { unsigned m[9]; socklen_t z = sizeof m; getsockopt(k[i], SOL_SOCKET, 55, m, &z); q += m[0] + m[4]; } if (q > pk) pk = q; if (q > pks) pks = q; }
+  }
+  double g = (tot - g1) / 1e9, dt = now() - t1;
+  printf("m rcv,%-9s open %4.0f MB %5.1f ms | steady %5.0f Mbit/s %5.1f ms/GB wakes/s %4.0f KB/call %4.0f | all %5.1f ms/GB | sock %4.1f steady %4.1f MB\n", v[2], g1 / 1e6, 1e3 * (c1 - c0), g * 8e3 / dt, 1e3 * (cpu() - c1) / g, (wakes - w1) / dt, tot / 1e3 / calls, 1e3 * (cpu() - c0) / (tot / 1e9), pk / 1e6, pks / 1e6);
+  return 0;
+}
 int main(int c, char **v) {
+  if (!strcmp(v[1], "blast")) return blast(v);
+  if (!strcmp(v[1], "rcv")) return rcv(v);
   if (!strcmp(v[1], "sink")) {
     int l = socket(AF_INET, SOCK_STREAM, 0), o = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &o, 4);
     struct sockaddr_in a = {AF_INET, htons(atoi(v[2])), {0}}; if (bind(l, (void *)&a, sizeof a)) return 1; listen(l, 9);
