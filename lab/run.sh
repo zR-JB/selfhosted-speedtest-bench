@@ -20,6 +20,7 @@ for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
  [ -n "$TRACE" ] && timeout -s INT ${PERFS:-1.6} perf trace -s -p $P -o /tmp/t.$bin &
  if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & PP=$!; fi
+ [ -n "$TL" ] && python3 -I tl.py $P $TL &
  if [ -n "$TERM" ] && [ "$TERM" != dumb ] && [ -n "$CLIARGS" ]; then
   q(){ awk '{s+=$1} END{print s/1e6}' /proc/$P/task/*/schedstat; }; w(){ grep -h ^voluntary /proc/$P/task/*/status | awk '{s+=$2} END{print s}'; }
   k(){ awk -v c=cpu$SRV '$1==c{print ($2+$3+$4+$7+$8)*10}' /proc/stat; }; ka=$(k); a=$(q); b=$(w); rx=$($H cat /proc/net/dev | awk '/va:/{print $2+$10}'); $M taskset -c ${CPUC:-$CLI,3} ../bin/$bin/graphite-meter-client --url http://10.9.1.1:7246 --report $CLIARGS > /tmp/c.$bin 2>&1
