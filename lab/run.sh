@@ -14,6 +14,10 @@ for d in vc vb; do
   $N tc qdisc add dev $d parent 1:1 handle 10: tbf rate ${MBIT}mbit burst $BURST limit $LIM
   [ -z "$FIFO" ] && $N tc qdisc add dev $d parent 10:1 handle 20: fq_codel
 done
+if [ -n "$RPS" ]; then
+  r(){ $1 unshare -m sh -c "mount -t sysfs s /sys && echo $3 > /sys/class/net/$2/queues/rx-0/rps_cpus && cat /sys/class/net/$2/queues/rx-0/rps_cpus" || echo RPS failed; }
+  r "$H" va $((1 << SRV)); r "$N" vb ${SHP:-8}; r "$N" vc ${SHP:-8}; r "$M" vd 4
+fi
 for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  if [[ $bin == m,rcv,* ]]; then (sleep .3; exec $M taskset -c $CLI ./m blast 10.9.1.1 5000 $(echo "${SECS:-6.5} + 1" | bc)) & $H taskset -c $SRV ./m rcv ${bin#m,rcv,} 5000 ${SECS:-6.5}; wait $!; continue; fi
  if [[ $bin == m,* ]]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m ${bin#m,} 10.9.2.2 5000 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
