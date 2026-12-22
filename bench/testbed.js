@@ -49,6 +49,8 @@ const privileged = (script) => sh([...PRIVILEGED, "sh", "-ec", script]);
 const pid = (name) => podman("inspect", "-f", "{{.State.Pid}}", name);
 
 let cpusets = true;
+// Setting a receive mask needs real root.
+const steered = () => cpusets && ROOTFUL;
 // Every bench container has a memory cap and is the kernel's first choice if the host runs short, so a runaway
 // browser or server can only fail its own run, never take the desktop or other processes with it.
 const MEMORY = { shaper: "1g", server: "4g", client: "8g" };
@@ -63,7 +65,23 @@ const cpuArgs = (role) => [
 // Offloads off on both ends, so every hop carries real 1,500 byte frames.
 const flat = (p, dev) => `nsenter -t ${p} -n ethtool -K ${dev} tso off gso off gro off`;
 
-async function link(shaperPid, peerPid, dev, address, gateway) {
+// "2-3,5" as the hexadecimal mask the kernel takes.
+const cpuMask = (cpus) =>
+  cpus
+    .split(",")
+    .flatMap((range) => {
+      const [first, last = first] = range.split("-").map(Number);
+      return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+    })
+    .reduce((mask, cpu) => mask + 2 ** cpu, 0)
+    .toString(16);
+
+// Without steering, a veth hop runs on whichever core sent the packet, so the shaper's timers and forwarding settle
+// on the server's core or the client's by chance and are charged to it. Each end receives on its own container's cores.
+const steer = (p, dev, role) =>
+  `nsenter -t ${p} -n unshare -m sh -ec 'mount -t sysfs sysfs /sys; echo ${cpuMask(CPUS[role])} >/sys/class/net/${dev}/queues/rx-0/rps_cpus'`;
+
+async function link(shaperPid, peerPid, dev, address, gateway, role) {
   // A replaced server's namespace can outlive its container for a moment, and its link with it.
   await privileged(`
     nsenter -t ${shaperPid} -n ip link del ${dev} 2>/dev/null || true
@@ -75,7 +93,8 @@ async function link(shaperPid, peerPid, dev, address, gateway) {
     nsenter -t ${peerPid} -n ip link set eth0 up
     nsenter -t ${peerPid} -n ip route add default via ${gateway}
     ${flat(shaperPid, dev)}
-    ${flat(peerPid, "eth0")}`);
+    ${flat(peerPid, "eth0")}
+    ${steered() ? `${steer(shaperPid, dev, "shaper")}\n${steer(peerPid, "eth0", role)}` : ""}`);
 }
 
 async function start(name, role, image, args = [], command = []) {
@@ -105,7 +124,7 @@ export async function prepare(pins, root) {
   ]);
   const iperf3 = /^iperf (\S+)/m.exec(iperfVersion)?.[1] ?? null;
   const iproute2 = /iproute2-(\S+)/.exec(tcVersion)?.[1] ?? (tcVersion || null);
-  return { cpusets: cpusets ? CPUS : null, rootful: ROOTFUL, iperf3, ...(iproute2 ? { iproute2 } : {}) };
+  return { cpusets: cpusets ? CPUS : null, steered: steered(), rootful: ROOTFUL, iperf3, ...(iproute2 ? { iproute2 } : {}) };
 }
 
 export async function up(pins, { browsers, driver, results }) {
@@ -133,7 +152,7 @@ export async function up(pins, { browsers, driver, results }) {
     ],
     ["sleep", "infinity"],
   );
-  await link(await pid(C.shaper), await pid(C.client), "cl", NET.client, NET.clientGateway);
+  await link(await pid(C.shaper), await pid(C.client), "cl", NET.client, NET.clientGateway, "client");
   // Counts the competing flow where it crosses the shaper, so each run's own share of a shared link is known.
   await podman("exec", C.shaper, "sh", "-ec", `nft -f - <<'EOF'
 table inet sb {
@@ -159,7 +178,7 @@ export async function serve(image, env = {}, command = [], args = []) {
   await unserve();
   const vars = Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
   await start(C.server, "server", image, [...vars, ...args], command);
-  await link(await pid(C.shaper), await pid(C.server), "sv", NET.server, NET.serverGateway);
+  await link(await pid(C.shaper), await pid(C.server), "sv", NET.server, NET.serverGateway, "server");
 }
 
 // A driver that died cannot take its browser down; kill whatever runs from the pinned browser directory.
@@ -187,7 +206,7 @@ export const unserve = () => remove([C.competeClient, C.competeServer, C.proxy, 
 export async function serveSecond(image, env = {}, command = [], args = []) {
   const vars = Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
   await start(C.server2, "server", image, [...vars, ...args], command);
-  await link(await pid(C.shaper), await pid(C.server2), "sv2", NET.server2, NET.server2Gateway);
+  await link(await pid(C.shaper), await pid(C.server2), "sv2", NET.server2, NET.server2Gateway, "server");
 }
 
 // The proxy shares the server's namespace and CPU set, like a proxy on the same host, and forwards over loopback.

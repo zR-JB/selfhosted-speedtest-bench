@@ -1546,7 +1546,8 @@ def _load_ci_run_directory(run_dir):
         prov = json.loads(prov_path.read_text())
         meas = json.loads(gzip.decompress(meas_path.read_bytes()))
         return {"date": date_str, "run_id": run_id, "pins": prov["pins"],
-                "runs": meas["runs"], "jobs": len(prov.get("jobs", []))}
+                "runs": meas["runs"], "jobs": len(prov.get("jobs", [])),
+                "steered": all(j["host"].get("steered") for j in prov["jobs"])}
     jobs = sorted(run_dir.glob("job-*"))
     if len(jobs) == 15 and (jobs[0] / "manifest.json").exists():
         m0 = json.loads((jobs[0] / "manifest.json").read_text())
@@ -1564,6 +1565,12 @@ def _load_ci_run_directory(run_dir):
                 runs.append(row)
         return {"date": date_str, "run_id": run_id, "pins": m0["pins"], "runs": runs, "jobs": len(jobs)}
     return None
+
+
+def _mark_steering(ax, entries, t):
+    first = next((i for i, e in enumerate(entries) if e.get("steered")), 0)
+    if first > 0:
+        ax.axvline(first - 0.5, color=t["muted"], linestyle="--", linewidth=1.1, zorder=1)
 
 
 def _vm_summary(runs, scenario, tool, browser, extractor):
@@ -1755,6 +1762,7 @@ def render_historic_trends(results_root, out_stem):
             for v_idx, _ in version_markers:
                 if v_idx > 0:
                     ax.axvline(v_idx, color=t["divider"], linestyle=":", linewidth=1.0, zorder=1)
+            _mark_steering(ax, entries, t)
             all_y, end_labels = [], []
             first_valid = None
             for slbl, tool, br, col, mk, ls in series_spec:
@@ -1826,7 +1834,7 @@ def render_historic_trends(results_root, out_stem):
                 text.set_color(t["text"])
 
         fig.text(0.020, 0.08 / fh,
-                 "Points = campaign median of VM medians; thin vertical ticks = middle 50% (IQR) of VMs. Dotted = GM releases. Oct runs use pre-pass filter.",
+                 "Points = campaign median of VM medians; ticks = middle 50% (IQR) of VMs. Dotted = GM releases, dashed = CPU not comparable across. Oct runs use pre-pass filter.",
                  color=t["muted"], fontsize=8.1, va="bottom", ha="left")
         fig.savefig(f"{out_stem}-{theme}.png", dpi=185, facecolor=t["bg"])
         plt.close(fig)
@@ -2004,6 +2012,7 @@ def render_relative_trends(results_root, out_stem):
             for v_idx, _ in version_markers:
                 if v_idx > 0:
                     ax.axvline(v_idx, color=t["divider"], linestyle=":", linewidth=1.0, zorder=1)
+            _mark_steering(ax, entries, t)
 
             all_keys = {(tool, br) for _, tool, br, _, _, _ in series_spec} | set(ref_keys)
             all_vm = [{} for _ in entries]

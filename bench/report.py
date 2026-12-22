@@ -1047,7 +1047,9 @@ if not historical:
             "## Historic trends\n\n"
             f"Automatically updated after every full 15-job GitHub runner campaign (**{len(history_entries)} campaigns** "
             f"from **{first_d}** to **{last_d}**). Each point is the campaign median of VM medians; vertical ticks show "
-            "the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions.\n\n"
+            "the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions. A dashed line marks "
+            "where the testbed began to keep each hop's network work on its own cores: CPU before it includes emulator "
+            "work for every tool and is not comparable with CPU after it.\n\n"
             + picture_figure("history-trends", "Throughput, accuracy and server resource trends across all published GitHub runner campaigns.", base="results")
             + "\n\n### Paired relative trends (0% = same-VM reference)\n\n"
             + "GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), "
