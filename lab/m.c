@@ -1,4 +1,4 @@
-// m sink PORT | m POLICY IP PORT SECS ; policies: t:UNSENT_K:TICK_MS  n (nginx)  h:HIGH_K:LOW_K (own lane)  H:HIGH_K:LOW_K (all lanes)
+// m sink PORT | m POLICY IP PORT SECS ; policies: t:UNSENT_K:TICK_MS  n (nginx)  h:HIGH_K:LOW_K (own lane)  H:HIGH_K:LOW_K (all lanes)  c:HIGH_K:LOW_K:TOTAL_K (own lane, flight counted)  C: same with a pacing cap while flight is high
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,13 +30,24 @@ static long fill(int i, long want) {
   }
   return done;
 }
+static void cap(int i, long high, long low, long total, int pace) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, h = total - flight;
+  h = h > high ? high : h < low * 3 / 2 ? low * 3 / 2 : h;
+  if (pace) {
+    static unsigned long was[L]; unsigned long r = ~0ul - 1; double bdp = (double)t.tcpi_delivery_rate * t.tcpi_min_rtt * 1e-6;
+    if (t.tcpi_delivery_rate > (2 << 20) && flight > bdp * 1.5 && flight > 384 << 10) r = t.tcpi_delivery_rate * 0.8;
+    if (r != was[i]) { setsockopt(s[i], SOL_SOCKET, SO_MAX_PACING_RATE, &r, 8); was[i] = r; }
+  }
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 int main(int c, char **v) {
   if (!strcmp(v[1], "sink")) {
     int l = socket(AF_INET, SOCK_STREAM, 0), o = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &o, 4);
     struct sockaddr_in a = {AF_INET, htons(atoi(v[2])), {0}}; if (bind(l, (void *)&a, sizeof a)) return 1; listen(l, 9);
     for (;;) { int k = accept(l, 0, 0); if (!fork()) { static char b[1 << 20]; while (recv(k, b, sizeof b, MSG_TRUNC) > 0); _exit(0); } close(k); }
   }
-  char p = v[1][0]; long x = 0, y = 0; sscanf(v[1] + 1, ":%ld:%ld", &x, &y); double T = atof(v[4]);
+  char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld", &x, &y, &z); double T = atof(v[4]);
   fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); char *b = malloc(B); memset(b, 7, B); if (write(fd, b, B) != B) return 2; free(b);
   int ep = epoll_create1(0);
   double c0 = cpu(), t0 = now();
@@ -56,6 +67,7 @@ int main(int c, char **v) {
     } else {
       struct epoll_event e[L]; int k = epoll_wait(ep, e, L, 100);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
+        else if (p == 'c' || p == 'C') cap(e[j].data.u32, x << 10, y << 10, (z << 10) / L, p == 'C');
         else { int i = e[j].data.u32; if (p == 'h') lowat(i, x << 10); fill(i, 1l << 40); if (p == 'h') lowat(i, y << 10); }
     }
     wakes++;
