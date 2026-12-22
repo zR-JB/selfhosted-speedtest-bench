@@ -20,14 +20,16 @@ if (kind === "ost") {
 } else {
   await go("http://10.9.1.1:7246/"); await js(`localStorage.setItem("graphite-meter:v1",${JSON.stringify(JSON.stringify({ config: { stages: { latency: false, download: false }, skipLoadedLatencyWhenStageOff: !!env.NOLAT } }))})`);
   await go("http://10.9.1.1:7246/"); if (env.LF) await js(`globalThis.LF=${env.LF}`);
-  if (env.HIDE) await js(`(()=>{const s=new CSSStyleSheet();s.replaceSync(${JSON.stringify(env.HIDE + "{visibility:hidden!important}")});document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]})()`);
+  if (env.HIDE || env.CSS) await js(`(()=>{const s=new CSSStyleSheet();s.replaceSync(${JSON.stringify((env.CSS ?? env.HIDE + "{visibility:hidden!important}"))});document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]})()`);
   await until(`(()=>{const b=[...document.querySelectorAll("button")].find(b=>[b.textContent,b.getAttribute("aria-label")].some(l=>l?.trim().startsWith("Start")));if(!b||b.disabled)return false;b.click();return true})()`);
   await until(`document.querySelector("#console")?.dataset.phase==="upload"`);
 }
-await sleep(2200); await js(`(()=>{const f=globalThis.FR=[];const g=t=>{f.push(t);requestAnimationFrame(g)};requestAnimationFrame(g)})()`);
-const c0 = net(), s0 = srv(), b0 = rx(), t0 = performance.now(); await sleep(4000);
+await sleep(1300); await js(`(()=>{const f=globalThis.FR=[];const g=t=>{f.push(t);requestAnimationFrame(g)};requestAnimationFrame(g)})()`);
+const c0 = net(), s0 = srv(), b0 = rx(), t0 = performance.now(); await sleep(3000);
 const c1 = net(), s1 = srv(), b1 = rx(), dt = (performance.now() - t0) / 1e3, gb = (b1 - b0) / 1e9;
 const fr = JSON.parse((await js("JSON.stringify(FR)")) ?? "[]"), g = fr.slice(1).map((t, i) => t - fr[i]).sort((a, b) => a - b), q = (p) => g[Math.floor(g.length * p)]?.toFixed(0);
 const per = Object.fromEntries(Object.entries(c1).map(([k, v]) => [k, Math.round((v - (c0[k] ?? 0)) / gb)]));
-console.log(JSON.stringify({ mbit: Math.round((gb * 8e3) / dt), chrome: Object.values(per).reduce((a, b) => a + b, 0), srv: Math.round((s1 - s0) / gb), fps: Math.round(g.length / dt), p90: q(0.9), p99: q(0.99), per, phase: await js(`document.querySelector("#console")?.dataset.phase`) }));
+const cs = Object.fromEntries(Object.entries(c1).map(([k, v]) => [k, Math.round((v - (c0[k] ?? 0)) / dt)]));
+if (env.PERS) console.log(`${(env.NOTE || env.HIDE || "-").padEnd(34)} ${Math.round((gb * 8e3) / dt)} Mbit/s  chrome ${Object.values(cs).reduce((a, b) => a + b, 0)} ms/s  ` + JSON.stringify(cs), (await js(`document.querySelector("#console")?.dataset.phase`)));
+else console.log(JSON.stringify({ mbit: Math.round((gb * 8e3) / dt), chrome: Object.values(per).reduce((a, b) => a + b, 0), srv: Math.round((s1 - s0) / gb), fps: Math.round(g.length / dt), p90: q(0.9), p99: q(0.99), per, phase: await js(`document.querySelector("#console")?.dataset.phase`) }));
 chrome.kill("SIGKILL"); process.exit(0);
