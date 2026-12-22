@@ -7,10 +7,13 @@ $H sh -c "ip link set lo up; ip link add va type veth peer name vb netns $S; ip 
 $N sh -c "ip link add vc type veth peer name vd netns $K; ip addr add 10.9.1.2/24 dev vb; ip addr add 10.9.2.1/24 dev vc; ip link set vb up; ip link set vc up; echo 1 >/proc/sys/net/ipv4/ip_forward"
 $M sh -c "ip addr add 10.9.2.2/24 dev vd; ip link set vd up; ip route add default via 10.9.2.1"
 if [ "${OFF:-1}" = 1 ]; then ethtool -K x 2>/dev/null; $H ethtool -K va tso off gso off gro off; for d in vb vc; do $N ethtool -K $d tso off gso off gro off; done; $M ethtool -K vd tso off gso off gro off; fi >/dev/null 2>&1
-$N tc qdisc add dev vc root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vc parent 1: fq_codel
-$N tc qdisc add dev vb root handle 1: tbf rate ${RATE:-1000mbit} burst ${BURST:-500k} limit 125m; $N tc qdisc add dev vb parent 1: fq_codel
-$M tc qdisc add dev vd root netem delay ${RTT:-20}ms ${JIT} limit 100000
-[ -n "$LOSS" ] && $N tc qdisc replace dev vc parent 1: netem loss $LOSS limit 5000
+MBIT=${MBIT:-1000}; BURST=$((MBIT * 500)); [ $BURST -lt 16000 ] && BURST=16000; LIM=$((MBIT * 125000)); [ $LIM -gt 2147483647 ] && LIM=2147483647
+[ -n "$FIFO" ] && LIM=$((MBIT * 125 * FIFO))
+for d in vc vb; do
+  $N tc qdisc add dev $d root handle 1: netem delay $((${RTT:-20} * 500))us ${LOSS:+loss $LOSS} limit 1000000
+  $N tc qdisc add dev $d parent 1:1 handle 10: tbf rate ${MBIT}mbit burst $BURST limit $LIM
+  [ -z "$FIFO" ] && $N tc qdisc add dev $d parent 10:1 handle 20: fq_codel
+done
 for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  if [[ $bin == m,rcv,* ]]; then (sleep .3; exec $M taskset -c $CLI ./m blast 10.9.1.1 5000 $(echo "${SECS:-6.5} + 1" | bc)) & $H taskset -c $SRV ./m rcv ${bin#m,rcv,} 5000 ${SECS:-6.5}; wait $!; continue; fi
  if [[ $bin == m,* ]]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m ${bin#m,} 10.9.2.2 5000 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
