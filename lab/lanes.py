@@ -55,5 +55,5 @@ ts=[threading.Thread(target=lane,args=(i,)) for i in range(n)]+[threading.Thread
 time.sleep(1.5);c1=cpu();k1=core();s1=sw();g1=sum(got);t1=time.time();time.sleep(T-1.5)
 c2=cpu();k2=core();s2=sw();g2=sum(got);t2=time.time();stop=True;[t.join(5) for t in ts]
 gb=(g2-g1)/1e9
-print(f"{sys.argv[4]:26} {'up' if UP else 'dn'} open {g1/1e6:4.0f} MB {1e3*(c1-c0):5.1f} ms | steady {gb*8e3/(t2-t1):5.0f} Mbit/s {1e3*(c2-c1)/gb:6.1f} ms/GB core {1e3*(k2-k1)/gb:5.0f} sw/s {(s2-s1)/(t2-t1):5.0f} | all {1e3*(c2-c0)/(g2/1e9):6.1f} ms/GB | sock {peak[0]/1e6:4.1f} MB @{peak[1]:.1f}s",flush=True)
+print(f"{sys.argv[4]:34} {'up' if UP else 'dn'} open {g1/1e6:4.0f} MB {1e3*(c1-c0):5.1f} ms | steady {gb*8e3/(t2-t1):5.0f} Mbit/s {1e3*(c2-c1)/gb:6.1f} ms/GB core {1e3*(k2-k1)/gb:5.0f} sw/s {(s2-s1)/(t2-t1):5.0f} | all {1e3*(c2-c0)/(g2/1e9):6.1f} ms/GB | sock {peak[0]/1e6:4.1f} MB @{peak[1]:.1f}s",flush=True)
 os._exit(0)

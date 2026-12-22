@@ -1,7 +1,6 @@
 cd "$(dirname "$0")"
 export TERM=xterm RPS=1; unset DIR
-perf record -q -a -o /tmp/warm -- sleep .2 >/dev/null 2>&1
-echo "## perf"; TOP=70 PERF=1 PERFD=2 PERFS=3 REPS=1 bash run.sh m,n new
-echo "## variants"; REPS=2 bash run.sh m,n new m,X:1280:80:128 m,Y:1280:120:192:120 m,Y:3000:120:256:120
-echo "## 10G"; MBIT=10000 RTT=2 OFF=0 REPS=2 bash run.sh m,n base new
-echo "## 100M"; MBIT=100 REPS=2 bash run.sh m,n base new
+P="m,n base kn@50,125,8,1,100,1280,128,3072 kn@50,125,8,1,100,1280,192,3072 kn@50,125,8,1,100,1024,128,3072 kn@50,125,8,1,100,768,128,3072 kn@50,125,8,1,200,1024,192,2048 kn@50,125,8,1,400,768,128,2048"
+echo "## 1G"; REPS=2 bash run.sh $P
+echo "## 10G"; MBIT=10000 RTT=2 OFF=0 REPS=2 bash run.sh $P
+echo "## 100M"; MBIT=100 REPS=1 bash run.sh $P
