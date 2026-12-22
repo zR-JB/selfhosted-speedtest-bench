@@ -41,6 +41,19 @@ static void cap(int i, long high, long low, long total, int pace) {
   }
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+// F: D plus a pacing cap while the opening shows a standing queue; the first loss or two seconds end it.
+static double born; static char paced[L];
+static void final(int i, long high, long low, long total) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, floor = flight / 4 > low * 3 / 2 ? flight / 4 : low * 3 / 2, h = total - flight;
+  double bdp = (double)t.tcpi_delivery_rate * t.tcpi_min_rtt * 1e-6; unsigned long r = ~0ul - 1;
+  int over = now() - born < 2 && !t.tcpi_total_retrans && flight > 384 << 10 && flight > 1.5 * bdp && t.tcpi_rtt > t.tcpi_min_rtt + t.tcpi_min_rtt / 5 + 1000;
+  if (over) r = t.tcpi_delivery_rate * 0.8;
+  if (over || paced[i]) setsockopt(s[i], SOL_SOCKET, SO_MAX_PACING_RATE, &r, 8);
+  paced[i] = over;
+  h = h < floor ? floor : h; h = h > high ? high : h;
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 static double due[L];
 // D: refill to total-flight, never below flight/4. S: also hold supply while flight exceeds 3 BDP (and 1 MiB).
 static void supply(int i, long high, long low, long total, int hold) {
@@ -61,7 +74,7 @@ int main(int c, char **v) {
   char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld", &x, &y, &z); double T = atof(v[4]);
   fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); char *b = malloc(B); memset(b, 7, B); if (write(fd, b, B) != B) return 2; free(b);
   int ep = epoll_create1(0);
-  double c0 = cpu(), t0 = now();
+  double c0 = cpu(), t0 = now(); born = t0;
   for (int i = 0; i < L; i++) {
     struct sockaddr_in a = {AF_INET, htons(atoi(v[3])), {inet_addr(v[2])}}; s[i] = socket(AF_INET, SOCK_STREAM, 0);
     if (connect(s[i], (void *)&a, sizeof a)) { perror("connect"); return 1; }
@@ -81,6 +94,7 @@ int main(int c, char **v) {
       int k = epoll_wait(ep, e, L, to);
       for (int i = 0; i < L; i++) if (due[i] && due[i] <= now()) supply(i, x << 10, y << 10, z << 10, p == 'S' ? 3 : 2);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
+        else if (p == 'F') final(e[j].data.u32, x << 10, y << 10, z << 10);
         else if (p == 'D' || p == 'S' || p == 'T') supply(e[j].data.u32, x << 10, y << 10, z << 10, p == 'D' ? 0 : p == 'S' ? 3 : 2);
         else if (p == 'c' || p == 'C') cap(e[j].data.u32, x << 10, y << 10, (z << 10) / L, p == 'C');
         else { int i = e[j].data.u32; if (p == 'h') lowat(i, x << 10); fill(i, 1l << 40); if (p == 'h') lowat(i, y << 10); }
