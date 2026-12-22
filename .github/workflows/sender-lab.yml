@@ -3,13 +3,13 @@ name: Sender lab
 # Seconds-long server-only runs of unreleased commits against bare receivers, with a kernel profile. Publishes nothing.
 on:
   push:
-    branches: [research/sender-lab]
+    branches: [research/receiver-lab]
 
 permissions:
   contents: read
 
 concurrency:
-  group: sender-lab
+  group: receiver-lab
   cancel-in-progress: true
 
 jobs:
