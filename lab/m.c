@@ -69,6 +69,19 @@ static void scaled(int i, long hms, long lms, long pct) {
   h = h < floor ? floor : h; h = h > high ? high : h;
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+// X:HIGH_K:HIGH_MS10:LOW_K : refill lasts tenths of ms at the lane's rate but at least HIGH, less any flight beyond the path's BDP.
+static void excess(int i, long high, long ms10, long low) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  double rate = t.tcpi_delivery_rate, bdp = rate * t.tcpi_min_rtt * 1e-6; long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, h = rate * ms10 * 1e-4; unsigned long r = ~0ul - 1;
+  int over = now() - born < 2 && !t.tcpi_total_retrans && flight > 384 << 10 && flight > 1.5 * bdp && t.tcpi_rtt > t.tcpi_min_rtt + t.tcpi_min_rtt / 5 + 1000;
+  if (over) r = rate * 0.8;
+  if (over || paced[i]) setsockopt(s[i], SOL_SOCKET, SO_MAX_PACING_RATE, &r, 8);
+  paced[i] = over;
+  h = h < high ? high : h > 2 * high ? 2 * high : h;
+  if (flight > bdp * 1.25) h -= flight - bdp * 1.25;
+  if (h < low * 3 / 2) h = low * 3 / 2;
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 static double due[L];
 // D: refill to total-flight, never below flight/4. S: also hold supply while flight exceeds 3 BDP (and 1 MiB).
 static void supply(int i, long high, long low, long total, int hold) {
@@ -147,6 +160,7 @@ int main(int c, char **v) {
       int k = epoll_wait(ep, e, L, to);
       for (int i = 0; i < L; i++) if (due[i] && due[i] <= now()) supply(i, x << 10, y << 10, z << 10, p == 'S' ? 3 : 2);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
+        else if (p == 'X') excess(e[j].data.u32, x << 10, y, z << 10);
         else if (p == 'G') scaled(e[j].data.u32, x, y, z);
         else if (p == 'F' || p == 'N') final(e[j].data.u32, x << 10, y << 10, z << 10);
         else if (p == 'D' || p == 'S' || p == 'T') supply(e[j].data.u32, x << 10, y << 10, z << 10, p == 'D' ? 0 : p == 'S' ? 3 : 2);
