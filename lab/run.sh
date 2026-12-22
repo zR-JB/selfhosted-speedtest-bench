@@ -1,10 +1,10 @@
 #!/bin/bash
 # run.sh BIN... ; real server behind a shaped veth path, bare receivers. Needs root.
 cd "$(dirname "$0")"; export SRV=${SRV:-1} CLI=${CLI:-2}
-unshare -n sleep 3000 & A=$!; unshare -n sleep 3000 & S=$!; unshare -n sleep 3000 & K=$!; sleep .3
-H="nsenter -t $A -n"; N="nsenter -t $S -n"; M="nsenter -t $K -n"
+unshare -n sleep 3000 & A=$!; unshare -n sleep 3000 & S=$!; unshare -n sleep 3000 & NS3=$!; sleep .3
+H="nsenter -t $A -n"; N="nsenter -t $S -n"; M="nsenter -t $NS3 -n"
 $H sh -c "ip link set lo up; ip link add va type veth peer name vb netns $S; ip addr add 10.9.1.1/24 dev va; ip link set va up; ip route add default via 10.9.1.2"
-$N sh -c "ip link add vc type veth peer name vd netns $K; ip addr add 10.9.1.2/24 dev vb; ip addr add 10.9.2.1/24 dev vc; ip link set vb up; ip link set vc up; echo 1 >/proc/sys/net/ipv4/ip_forward"
+$N sh -c "ip link add vc type veth peer name vd netns $NS3; ip addr add 10.9.1.2/24 dev vb; ip addr add 10.9.2.1/24 dev vc; ip link set vb up; ip link set vc up; echo 1 >/proc/sys/net/ipv4/ip_forward"
 $M sh -c "ip addr add 10.9.2.2/24 dev vd; ip link set vd up; ip route add default via 10.9.2.1"
 if [ "${OFF:-1}" = 1 ]; then ethtool -K x 2>/dev/null; $H ethtool -K va tso off gso off gro off; for d in vb vc; do $N ethtool -K $d tso off gso off gro off; done; $M ethtool -K vd tso off gso off gro off; fi >/dev/null 2>&1
 MBIT=${MBIT:-1000}; BURST=$((MBIT * 500)); [ $BURST -lt 16000 ] && BURST=16000; LIM=$((MBIT * 125000)); [ $LIM -gt 2147483647 ] && LIM=2147483647
@@ -34,4 +34,4 @@ for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  else $M taskset -c $CLI python3 -I lanes.py ${LANES:-6} ${SECS:-6.5} $P $label; fi; kill $P; sleep .3; [ -n "$TRACE" ] && { sleep 1; head -30 /tmp/t.$bin; head -90 /tmp/u.$bin | cut -c1-170; }
  if [ -n "$PERF" ]; then wait $PP; rep $bin gm-worker-0; fi
 done; done
-kill $A $S $K
+kill $A $S $NS3

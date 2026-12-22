@@ -15,17 +15,39 @@
 #include <linux/tcp.h>
 #include <arpa/inet.h>
 #define L 6
-static unsigned B = 4u << 20;
+#define B (4u << 20)
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double cpu(void) { struct timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static int s[L], fd; static size_t off[L]; static double tot; static long calls;
 static long unsent(int i) { struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l); return t.tcpi_notsent_bytes; }
 static void lowat(int i, unsigned v) { setsockopt(s[i], IPPROTO_TCP, TCP_NOTSENT_LOWAT, &v, 4); }
+static int master[2], work[2], teed;
+static void prime(void) {
+  int u[2]; socketpair(AF_UNIX, SOCK_STREAM, 0, u); pipe(master); pipe(work); fcntl(master[1], F_SETPIPE_SZ, 1 << 20); fcntl(work[1], F_SETPIPE_SZ, 1 << 20); fcntl(work[0], F_SETFL, O_NONBLOCK);
+  long TB = getenv("TEEB") ? atol(getenv("TEEB")) << 10 : 256 << 10; int sb = 2 << 20; setsockopt(u[0], SOL_SOCKET, SO_SNDBUF, &sb, 4);
+  char *b = malloc(TB); memset(b, 7, TB); long w = 0, got = 0, n = 0;
+  while (got < TB) {
+    if (w < TB) { ssize_t r = send(u[0], b + w, TB - w > 36544 ? 36544 : TB - w, MSG_DONTWAIT); if (r > 0) w += r; }
+    if (got < w) { ssize_t r = splice(u[1], 0, master[1], 0, w - got, SPLICE_F_NONBLOCK); if (r <= 0) break; got += r; n++; }
+  }
+  fprintf(stderr, "master %ld bytes, %ld splices\n", got, n);
+}
+static long fillt(int i, long want) {
+  long done = 0; static long have;
+  while (want > 0) {
+    if (!have) { ssize_t t = tee(master[0], work[1], 1 << 30, SPLICE_F_NONBLOCK); calls++; if (t <= 0) { perror("tee"); exit(9); } have = t; }
+    ssize_t r = splice(work[0], 0, s[i], 0, have < want ? have : want, SPLICE_F_NONBLOCK); calls++;
+    if (r <= 0) break;
+    have -= r; want -= r; tot += r; done += r;
+  }
+  return done;
+}
 static long fill(int i, long want) {
+  if (teed) return fillt(i, want);
   long done = 0;
   while (want > 0) {
     size_t n = B - off[i] < (size_t)want ? B - off[i] : (size_t)want; off_t o = off[i];
-    ssize_t r = sendfile(s[i], fd, &o, n); calls++; static int al = -1; if (al < 0) al = !!getenv("ALIGN"); if (al && r > 0 && r < (ssize_t)n) { off[i] = (o + 4095) / 4096 * 4096 % B; want -= r; tot += r; done += r; continue; }
+    ssize_t r = sendfile(s[i], fd, &o, n); calls++;
     if (r <= 0) break;
     off[i] = (off[i] + r) % B; want -= r; tot += r; done += r;
   }
@@ -154,8 +176,8 @@ int main(int c, char **v) {
     for (;;) { int k = accept(l, 0, 0); if (!fork()) { static char b[1 << 20]; while (recv(k, b, sizeof b, MSG_TRUNC) > 0); _exit(0); } close(k); }
   }
   char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld:%ld", &x, &y, &z, &floor10); double T = atof(v[4]);
-  fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); if (getenv("FILEB")) { B = atoi(getenv("FILEB")) << 10; } unsigned W = getenv("CHUNK") ? atoi(getenv("CHUNK")) << 10 : B;
-  char *b = malloc(B); if (!b) return 3; memset(b, 7, B); for (unsigned w = 0; w < B; w += W) if (write(fd, b + w, W) != W) return 2; free(b);
+  fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); char *b = malloc(B); memset(b, 7, B); if (write(fd, b, B) != B) return 2; free(b);
+  if ((teed = !!getenv("TEE"))) prime();
   int ep = epoll_create1(0);
   double c0 = cpu(), t0 = now(); born = t0;
   for (int i = 0; i < L; i++) {
