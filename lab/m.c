@@ -41,6 +41,17 @@ static void cap(int i, long high, long low, long total, int pace) {
   }
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+static double due[L];
+// D: refill to total-flight, never below flight/4. S: also hold supply while flight exceeds 3 BDP (and 1 MiB).
+static void supply(int i, long high, long low, long total, int hold) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, floor = flight / 4 > low * 3 / 2 ? flight / 4 : low * 3 / 2, h = total - flight;
+  double bdp = (double)t.tcpi_delivery_rate * t.tcpi_min_rtt * 1e-6;
+  due[i] = 0;
+  if (hold && flight > 1 << 20 && flight > hold * bdp) { due[i] = now() + t.tcpi_min_rtt * 0.25e-6 + 1e-3; return; }
+  h = h < floor ? floor : h; h = h > high ? high : h;
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 int main(int c, char **v) {
   if (!strcmp(v[1], "sink")) {
     int l = socket(AF_INET, SOCK_STREAM, 0), o = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &o, 4);
@@ -65,8 +76,12 @@ int main(int c, char **v) {
       for (int i = 0; i < L; i++) { long w = x * 1024 - unsent(i); if (w > 65536) fill(i, w); }
       tn += y * 1e-3; double d = tn - now(); if (d > 0) usleep(d * 1e6); else tn = now();
     } else {
-      struct epoll_event e[L]; int k = epoll_wait(ep, e, L, 100);
+      struct epoll_event e[L]; double nd = 1e18; for (int i = 0; i < L; i++) if (due[i] && due[i] < nd) nd = due[i];
+      int to = nd > 1e17 ? 100 : nd <= now() ? 0 : (int)((nd - now()) * 1e3) + 1;
+      int k = epoll_wait(ep, e, L, to);
+      for (int i = 0; i < L; i++) if (due[i] && due[i] <= now()) supply(i, x << 10, y << 10, z << 10, p == 'S' ? 3 : 2);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
+        else if (p == 'D' || p == 'S' || p == 'T') supply(e[j].data.u32, x << 10, y << 10, z << 10, p == 'D' ? 0 : p == 'S' ? 3 : 2);
         else if (p == 'c' || p == 'C') cap(e[j].data.u32, x << 10, y << 10, (z << 10) / L, p == 'C');
         else { int i = e[j].data.u32; if (p == 'h') lowat(i, x << 10); fill(i, 1l << 40); if (p == 'h') lowat(i, y << 10); }
     }
