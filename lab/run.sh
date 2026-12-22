@@ -19,12 +19,12 @@ for r in $(seq ${REPS:-3}); do for bin in "$@"; do
  if [[ $bin == m,* ]]; then $M taskset -c $CLI ./m sink 5000 & sleep .2; $H taskset -c $SRV ./m ${bin#m,} 10.9.2.2 5000 ${SECS:-6.5}; pkill -f '^\./m sink'; continue; fi
  GM_H1_ADDR=10.9.1.1:7246 $H taskset -c $SRV ../bin/$bin/graphite-meter-server >/dev/null 2>&1 & sleep .8; P=$(pgrep -n graphite-meter)
  [ -n "$TRACE" ] && timeout -s INT ${PERFS:-1.6} perf trace -s -p $P -o /tmp/t.$bin &
- if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & fi
+ if [ -n "$PERF" ]; then perf record -q -a -C $SRV -g -o /tmp/p.$bin -F 1999 -- sleep ${PERFS:-1.6} >/dev/null 2>&1 & PP=$!; fi
  if [ -n "$TERM" ] && [ "$TERM" != dumb ] && [ -n "$CLIARGS" ]; then
   q(){ awk '{s+=$1} END{print s/1e6}' /proc/$P/task/*/schedstat; }; w(){ grep -h ^voluntary /proc/$P/task/*/status | awk '{s+=$2} END{print s}'; }
-  a=$(q); b=$(w); rx=$($H cat /proc/net/dev | awk '/va:/{print $2+$10}'); $M taskset -c $CLI,3 ../bin/$bin/graphite-meter-client --url http://10.9.1.1:7246 --report $CLIARGS > /tmp/c.$bin 2>&1
-  c=$(q); d=$(w); ry=$($H cat /proc/net/dev | awk '/va:/{print $2+$10}'); echo "CLI $bin [$CLIARGS] $(echo "scale=1; ($c-$a)/(($ry-$rx)/1000000000)" | bc) ms/GB  cpu $(echo "$c-$a" | bc) ms  wakes $((d-b)) | $(grep -E 'Download|Upload' /tmp/c.$bin | head -2 | tr -s ' ' | tr '\n' ' ')"; [ -n "$DBG" ] && cat /tmp/c.$bin
+  k(){ awk -v c=cpu$SRV '$1==c{print ($2+$3+$4+$7+$8)*10}' /proc/stat; }; ka=$(k); a=$(q); b=$(w); rx=$($H cat /proc/net/dev | awk '/va:/{print $2+$10}'); $M taskset -c ${CPUC:-$CLI,3} ../bin/$bin/graphite-meter-client --url http://10.9.1.1:7246 --report $CLIARGS > /tmp/c.$bin 2>&1
+  c=$(q); d=$(w); ry=$($H cat /proc/net/dev | awk '/va:/{print $2+$10}'); echo "CLI $bin core $(echo "$(k)-$ka" | bc) ms [$CLIARGS] $(echo "scale=1; ($c-$a)/(($ry-$rx)/1000000000)" | bc) ms/GB  cpu $(echo "$c-$a" | bc) ms  wakes $((d-b)) | $(grep -E 'Download|Upload' /tmp/c.$bin | head -2 | tr -s ' ' | tr '\n' ' ')"; [ -n "$DBG" ] && cat /tmp/c.$bin
  else $M taskset -c $CLI python3 -I lanes.py ${LANES:-6} ${SECS:-6.5} $P $bin; fi; kill $P; sleep .3; [ -n "$TRACE" ] && grep -v '^$' /tmp/t.$bin | head -40
- if [ -n "$PERF" ]; then sleep .5; perf report -i /tmp/p.$bin --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -6; for c in gm-worker-0 swapper; do echo "== $bin $c"; perf report -i /tmp/p.$bin --no-children -g none --sort sym --comm $c --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -${TOP:-50}; done; echo "== $bin callers"; perf report -i /tmp/p.$bin --children -g none --sort sym --comm gm-worker-0 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -70; fi
+ if [ -n "$PERF" ]; then wait $PP; perf report -i /tmp/p.$bin --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -6; for c in gm-worker-0 swapper; do echo "== $bin $c"; perf report -i /tmp/p.$bin --no-children -g none --sort sym --comm $c --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -${TOP:-50}; done; echo "== $bin callers"; perf report -i /tmp/p.$bin --children -g none --sort sym --comm gm-worker-0 --stdio 2>/dev/null | grep -v '^#' | grep -v '^$' | head -70; fi
 done; done
 kill $A $S $K

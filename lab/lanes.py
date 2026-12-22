@@ -15,7 +15,7 @@ def sw():
 def core():
     f=[l for l in open('/proc/stat') if l.startswith('cpu%s '%os.environ.get("SRV","5"))][0].split();return sum(map(int,f[1:4]))/100+(int(f[6])+int(f[7]))/100
 HOST='10.9.1.1'
-got=[0]*n;stop=False;peak=[0,0.];blob=os.urandom(1<<20)
+TICK=float(os.environ.get('TICK') or 0)/1e3;got=[0]*n;stop=False;peak=[0,0.];blob=os.urandom(1<<20)
 def lease():
     s=socket.create_connection((HOST,7246));q=b'{"measurements":16,"sessions":0,"uploads":1}'
     s.sendall(b'POST /lease HTTP/1.1\r\nHost: 10.9.1.1:7246\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n'%len(q)+q)
@@ -25,10 +25,13 @@ def lease():
 def lane(i):
     s=socket.create_connection((HOST,7246));t='GET /download?bytes=4000000000' if not UP else 'POST /upload?id='+UID
     s.sendall(f'{t}&lane={i} HTTP/1.1\r\nHost: 10.9.1.1:7246\r\nAccept: */*\r\n{"Content-Length: 4000000000"+CR+"Graphite-Meter-Lease: "+TOK+CR if UP else ""}\r\n'.encode())
-    b=bytearray(1<<20);first=1
+    LW=int(os.environ.get('LOWAT') or 0)
+    if LW: s.setsockopt(socket.SOL_SOCKET,socket.SO_RCVLOWAT,LW)
+    b=bytearray(4<<20);FL=socket.MSG_TRUNC if TICK else 0;first=1
     try:
         while not stop:
-            r=s.send(blob) if UP else s.recv_into(b,1<<20)
+            if TICK and not first: time.sleep(TICK-time.monotonic()%TICK)
+            r=s.send(blob) if UP else s.recv_into(b,4<<20,FL if not first else 0)
             if first and not UP:
                 first=0
                 if b'200' not in bytes(b[:20]): print(bytes(b[:300]))
