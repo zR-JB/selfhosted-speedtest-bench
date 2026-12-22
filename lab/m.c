@@ -54,6 +54,20 @@ static void final(int i, long high, long low, long total) {
   h = h < floor ? floor : h; h = h > high ? high : h;
   lowat(i, h); fill(i, 1l << 40); lowat(i, low);
 }
+// G:HIGH_MS10:LOW_MS10:PACE_PCT : F's marks as floors, scaled so they last tenths of milliseconds at the lane's rate.
+static void scaled(int i, long hms, long lms, long pct) {
+  struct tcp_info t; socklen_t l = sizeof t; getsockopt(s[i], IPPROTO_TCP, TCP_INFO, &t, &l);
+  double rate = t.tcpi_delivery_rate, bdp = rate * t.tcpi_min_rtt * 1e-6;
+  long flight = (long)t.tcpi_unacked * t.tcpi_snd_mss, low = rate * lms * 1e-4, high = rate * hms * 1e-4;
+  low = low < 128 << 10 ? 128 << 10 : low > 1 << 20 ? 1 << 20 : low; high = high < 1 << 20 ? 1 << 20 : high > 4 << 20 ? 4 << 20 : high;
+  long floor = high > 1 << 20 ? high : flight / 4 > low * 3 / 2 ? flight / 4 : low * 3 / 2, h = (1400 << 10) - flight; unsigned long r = ~0ul - 1;
+  int over = now() - born < 2 && !t.tcpi_total_retrans && flight > 384 << 10 && flight > 1.5 * bdp && t.tcpi_rtt > t.tcpi_min_rtt + t.tcpi_min_rtt / 5 + 1000;
+  if (over) r = rate * pct / 100;
+  if (over || paced[i]) setsockopt(s[i], SOL_SOCKET, SO_MAX_PACING_RATE, &r, 8);
+  paced[i] = over;
+  h = h < floor ? floor : h; h = h > high ? high : h;
+  lowat(i, h); fill(i, 1l << 40); lowat(i, low);
+}
 static double due[L];
 // D: refill to total-flight, never below flight/4. S: also hold supply while flight exceeds 3 BDP (and 1 MiB).
 static void supply(int i, long high, long low, long total, int hold) {
@@ -94,6 +108,7 @@ int main(int c, char **v) {
       int k = epoll_wait(ep, e, L, to);
       for (int i = 0; i < L; i++) if (due[i] && due[i] <= now()) supply(i, x << 10, y << 10, z << 10, p == 'S' ? 3 : 2);
       for (int j = 0; j < k; j++) if (p == 'H') { for (int i = 0; i < L; i++) { lowat(i, x << 10); fill(i, 1l << 40); lowat(i, y << 10); } break; }
+        else if (p == 'G') scaled(e[j].data.u32, x, y, z);
         else if (p == 'F') final(e[j].data.u32, x << 10, y << 10, z << 10);
         else if (p == 'D' || p == 'S' || p == 'T') supply(e[j].data.u32, x << 10, y << 10, z << 10, p == 'D' ? 0 : p == 'S' ? 3 : 2);
         else if (p == 'c' || p == 'C') cap(e[j].data.u32, x << 10, y << 10, (z << 10) / L, p == 'C');
