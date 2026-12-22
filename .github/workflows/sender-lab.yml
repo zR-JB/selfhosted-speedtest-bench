@@ -50,9 +50,10 @@ jobs:
           find . -name '*.rs' -not -path './target/*' -exec touch {} +
           cd ..
           npm i -g --silent "bun@$(sed -n 's/^bun = "\(.*\)"/\1/p' mise.toml)"
-          (cd client && bun install --frozen-lockfile)
-          python3 -m scripts.build --package graphite-meter-server --profile ci --browser prod
+          (cd client && bun install --frozen-lockfile && bun run build:bundle)
+          export GM_ASSET_DIR=$PWD/client/dist
           cd rust
+          cargo build --profile ci -p graphite-meter-server
           mkdir -p "/tmp/o/$NAME"
           cp target/ci/graphite-meter-server "/tmp/o/$NAME/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
