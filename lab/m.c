@@ -15,7 +15,7 @@
 #include <linux/tcp.h>
 #include <arpa/inet.h>
 #define L 6
-#define B (4u << 20)
+static unsigned B = 4u << 20;
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double cpu(void) { struct timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static int s[L], fd; static size_t off[L]; static double tot; static long calls;
@@ -25,7 +25,7 @@ static long fill(int i, long want) {
   long done = 0;
   while (want > 0) {
     size_t n = B - off[i] < (size_t)want ? B - off[i] : (size_t)want; off_t o = off[i];
-    ssize_t r = sendfile(s[i], fd, &o, n); calls++;
+    ssize_t r = sendfile(s[i], fd, &o, n); calls++; static int al = -1; if (al < 0) al = !!getenv("ALIGN"); if (al && r > 0 && r < (ssize_t)n) { off[i] = (o + 4095) / 4096 * 4096 % B; want -= r; tot += r; done += r; continue; }
     if (r <= 0) break;
     off[i] = (off[i] + r) % B; want -= r; tot += r; done += r;
   }
@@ -154,7 +154,8 @@ int main(int c, char **v) {
     for (;;) { int k = accept(l, 0, 0); if (!fork()) { static char b[1 << 20]; while (recv(k, b, sizeof b, MSG_TRUNC) > 0); _exit(0); } close(k); }
   }
   char p = v[1][0]; long x = 0, y = 0, z = 0; sscanf(v[1] + 1, ":%ld:%ld:%ld:%ld", &x, &y, &z, &floor10); double T = atof(v[4]);
-  fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); char *b = malloc(B); memset(b, 7, B); if (write(fd, b, B) != B) return 2; free(b);
+  fd = open("/var/tmp", O_TMPFILE | O_RDWR, 0600); if (getenv("FILEB")) { B = atoi(getenv("FILEB")) << 10; } unsigned W = getenv("CHUNK") ? atoi(getenv("CHUNK")) << 10 : B;
+  char *b = malloc(B); if (!b) return 3; memset(b, 7, B); for (unsigned w = 0; w < B; w += W) if (write(fd, b + w, W) != W) return 2; free(b);
   int ep = epoll_create1(0);
   double c0 = cpu(), t0 = now(); born = t0;
   for (int i = 0; i < L; i++) {
