@@ -20,11 +20,10 @@ tools compared. The harness, adapters and raw measurements are public. Correctio
 - **Where Graphite Meter is not first:**
   - upload without a speed limit in Chrome: 7.7 Gbit/s, OpenSpeedTest 8.0
   - upload on a 10 Gbit/s line: 7.4 Gbit/s, OpenSpeedTest 7.9
-  - download at 0.1 % packet loss: 84 Mbit/s, LibreSpeed (Rust) 102
-  - upload at 1 % packet loss: 19.8 Mbit/s, OpenSpeedTest 19.9
   - upload server CPU behind nginx: 4.91 s/GB, OpenSpeedTest 3.90
   - server memory on a 100 Mbit/s line: 8.2 MB, LibreSpeed (Rust) 8.1
   - browser CPU on a 100 Mbit/s line: 60.5 s/GB, LibreSpeed (Go) 36.2
+- **Not ranked:** speeds on lines that lose packets and downloads in Firefox without a speed limit. [Each test counts different seconds](#lines-that-lose-packets).
 
 ### Speed
 
@@ -35,8 +34,10 @@ tools compared. The harness, adapters and raw measurements are public. Correctio
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-speed-firefox-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
+  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download, not ranked / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
 </picture>
+
+Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. This run did not record what crossed the line in each second, so it does not rank them. [Reported speeds](results/2026-12-22-ci-run-51183683006/#unshaped-throughput-and-client-cpu)
 
 GitHub hands out runners with different CPUs at random, and the fastest model moves roughly two to four times as
 much data through a browser as the slowest. Figures that depend on the CPU are therefore given for the same machine mix in every
@@ -65,6 +66,8 @@ There is no network card in this setup, so these speeds show what the software c
 Download results differ from iperf3 by -0.2 to 0.0 % in Chrome and -2.0 to 0.0 % in Firefox. On a 30 Mbit/s upload line with a long queue, the Chrome uploads differ
 by: Graphite Meter +0.1 %, LibreSpeed (Go) -3.7 %, LibreSpeed (PHP) +1.1 %, LibreSpeed (Rust) -4.4 %, OpenSpeedTest +1.4 %. [All differences](results/2026-12-22-ci-run-51183683006/#matched-1-gbits-agreement) · [Upload counter checks](results/2026-12-22-ci-run-51183683006/#upload-counter-checks) · [Latency](results/2026-12-22-ci-run-51183683006/#idle-latency-against-icmp)
 
+### Lines that lose packets
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-loss-light-dark.png">
   <img src="results/2026-12-22-ci-run-51183683006/chart-loss-light-light.png" alt="What do they report when 0.1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 84 / 89; LibreSpeed (Go) 95 / 59; LibreSpeed (PHP) 96 / 36; LibreSpeed (Rust) 102 / 56; OpenSpeedTest 75 / 89; iperf3 (reference) 51 / 49." width="700">
@@ -75,17 +78,36 @@ by: Graphite Meter +0.1 %, LibreSpeed (Go) -3.7 %, LibreSpeed (PHP) +1.1 %, Libr
   <img src="results/2026-12-22-ci-run-51183683006/chart-loss-heavy-light.png" alt="What do they report when 1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 20.0 / 19.8; LibreSpeed (Go) 16.9 / 9.7; LibreSpeed (PHP) 16.8 / 9.7; LibreSpeed (Rust) 17.4 / 9.6; OpenSpeedTest 19.6 / 19.9; iperf3 (reference) 12.8 / 12.8." width="700">
 </picture>
 
-**Test lengths differ.** Each tool keeps its own default length, and some stop early. A transfer starts fast and slows down
-once packets get lost, so on these lines a short test can read higher than a long one. iperf3 leaves out its first 2 seconds.
+**These results are not a ranking.** A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
+seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
+speed it reports therefore depends on that timing, not only on the server. This run did not record what crossed the line in each second, so no
+test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer. Tests that open more
+connections usually get more through on such a line, whatever the server.
 
-| Seconds, download / upload | 1 Gbit/s line | 0.1 % loss | 1 % loss |
-| --- | ---: | ---: | ---: |
-| Graphite Meter | 6.5 / 6.5 | 11.3 / 13.1 | 11.3 / 12.8 |
-| LibreSpeed (Go) | 7.0 / 8.5 | 6.9 / 9.9 | 11.3 / 15.8 |
-| LibreSpeed (PHP) | 7.0 / 8.4 | 6.9 / 11.2 | 11.3 / 15.8 |
-| LibreSpeed (Rust) | 7.0 / 8.6 | 6.9 / 10.2 | 11.1 / 15.8 |
-| OpenSpeedTest | 14.8 / 12.4 | 14.7 / 12.8 | 14.7 / 12.4 |
-| iperf3 (reference) | 12.1 / 12.1 | 12.3 / 12.2 | 12.3 / 12.2 |
+"Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
+leaves out the fast start reports less than that.
+
+**0.1 % of packets lost, 1 Gbit/s line, Chrome**
+
+| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Graphite Meter | 84 / 89 | 109 / 106 | 11.3 / 13.1 | -21 / -11 |
+| LibreSpeed (Go) | 95 / 59 | 118 / 78 | 6.9 / 9.9 | -20 / -26 |
+| LibreSpeed (PHP) | 96 / 36 | 125 / 54 | 6.9 / 11.2 | -19 / -31 |
+| LibreSpeed (Rust) | 102 / 56 | 126 / 73 | 6.9 / 10.2 | -22 / -23 |
+| OpenSpeedTest | 75 / 89 | 108 / 106 | 14.7 / 12.8 | -27 / -16 |
+| iperf3 (reference) | 51 / 49 | 77 / 73 | 12.3 / 12.2 | -34 / -32 |
+
+**1 % of packets lost, 100 Mbit/s line, Chrome**
+
+| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Graphite Meter | 20.0 / 19.8 | 23.2 / 20.4 | 11.3 / 12.8 | -13 / -3 |
+| LibreSpeed (Go) | 16.9 / 9.7 | 17.9 / 10.7 | 11.3 / 15.8 | -7 / -8 |
+| LibreSpeed (PHP) | 16.8 / 9.7 | 17.9 / 10.6 | 11.3 / 15.8 | -8 / -7 |
+| LibreSpeed (Rust) | 17.4 / 9.6 | 18.5 / 10.4 | 11.1 / 15.8 | -6 / -8 |
+| OpenSpeedTest | 19.6 / 19.9 | 20.9 / 20.6 | 14.7 / 12.4 | -7 / -2 |
+| iperf3 (reference) | 12.8 / 12.8 | 14.9 / 15.0 | 12.3 / 12.2 | -14 / -14 |
 
 ### Server load
 
@@ -298,7 +320,8 @@ and is charged to that tool's CPU time.
 
 | Measure | Definition & reference |
 | --- | --- |
-| Throughput | Modeled TCP payload ceiling (`1,448 / 1,514` Ethernet frame with IPv4 + TCP timestamps) where `iperf3` reaches it; otherwise compared against same-pass `iperf3` and peer tools. |
+| Throughput | Modeled TCP payload ceiling (`1,448 / 1,514` Ethernet frame with IPv4 + TCP timestamps) where `iperf3` reaches it; otherwise compared against same-pass `iperf3` and peer tools, except where the speed falls during a transfer (next row). |
+| Speed that falls during a transfer (packet loss, Firefox downloads without a speed limit) | What the shaper delivered from second 4 to second 6 of each transfer, without packet headers, the same for every tool. By then the way a tool started matters little (6 to 9 % in the lab), and the transfers are still running. Recorded for runs after 22.12.2026. The speeds the tools report are listed too, but not ranked. |
 | Runner-limited figures | Speed above 1 Gbit/s and CPU per GB: median per CPU model, then the geometric mean of the five common models, each weighted equally, so that runs with different machines compare. |
 | Idle & loaded latency | Idle baseline = minimum of 10 ICMP pings before each pass. On FIFO paths, loaded RTT reference = idle baseline + 100 ms-sampled median FIFO queue delay (`fq_codel` has no equivalent loaded reference). |
 | Independent transfer rate | Passive server-interface byte counter during sustained intervals (includes protocol overhead; distinct timing window from the app). |

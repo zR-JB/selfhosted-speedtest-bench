@@ -9,7 +9,7 @@ from argparse import ArgumentParser
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
-from statistics import median, quantiles
+from statistics import fmean, median, quantiles
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,6 +41,10 @@ FIFO = "bufferbloat-300-30"
 UNCAPPED = "unshaped"
 DOWNLOAD = "downloadMbit"
 UPLOAD = "uploadMbit"
+# Seconds of each transfer that count where its speed falls after the start: tools open their connections up to 1.5 s
+# apart, which still shows in the rate until second 4, and the shortest transfers end after 6.6 s.
+SAME_SECONDS = slice(4, 6)
+PAYLOAD_SHARE = 1448 / 1514
 
 parser = ArgumentParser()
 parser.add_argument("run")
@@ -243,10 +247,41 @@ def client_cpu(row):
     return cpu * 1e9 / link if cpu is not None and link else None
 
 
-def server_rx(row, divisor=1):
+def server_rx(row):
     phase = row["serverPhases"]["up"]
     byte_count, ms = phase.get("directionBytes"), phase.get("milliseconds")
-    return byte_count * 0.008 / ms / divisor if byte_count is not None and ms else None
+    return byte_count * 0.008 / ms if byte_count is not None and ms else None
+
+
+def same_seconds(direction, divisor=1):
+    def payload_rate(row):
+        seconds = row.get("serverPhases", {}).get(direction, {}).get("secondBytes", [])[SAME_SECONDS]
+        if len(seconds) < SAME_SECONDS.stop - SAME_SECONDS.start:
+            return None
+        # With offloads the counters see one header for many packets.
+        share = 1 if scenarios[row["scenario"]].get("offloads") else PAYLOAD_SHARE
+        return fmean(seconds) * 8e-6 * share / divisor
+    return payload_rate
+
+
+def unsteady(scenario, client, field):
+    """The speed falls during a transfer, so a reported rate depends on the seconds a tool counts."""
+    return bool(scenarios[scenario]["lossPct"]) or (scenario, client[1], field) == (UNCAPPED, "firefox", DOWNLOAD)
+
+
+def whole_transfer(direction):
+    def payload_rate(row):
+        phase = row["serverPhases"][direction]
+        return phase["directionBytes"] * 0.008 / phase["milliseconds"] * PAYLOAD_SHARE if phase.get("milliseconds") else None
+    return payload_rate
+
+
+def off_whole_transfer(direction, field):
+    average = whole_transfer(direction)
+    def difference(row):
+        carried = average(row)
+        return 100 * (row["reported"][field] / carried - 1) if carried and field in row["reported"] else None
+    return difference
 
 
 def idle_delta(row):
@@ -331,6 +366,8 @@ def results_range(scenario, clients, metric, digits=1, signed=False):
 
 
 def leaders(values, digits, preference):
+    if preference is None:
+        return set()
     if preference == "closest":
         scores = {client: abs(round(value, digits)) for client, value in values.items()}
     else:
@@ -351,15 +388,16 @@ def group_leaders(values, digits, preference):
                                  digits, preference) for group in (CHROME, FIREFOX, NATIVE)))
 
 
-def ranked_values(clients, scenario, metric, digits, preference):
+def ranked_values(clients, scenario, metric, digits, preference, unranked=frozenset()):
     values = {client: point(measure(scenario, client, metric)) for client in clients}
-    best = group_leaders(values, digits, preference)
+    best = group_leaders(values, digits, preference) - unranked
     return {client: f"**{number(value, digits)}**" if client in best else number(value, digits)
             for client, value in values.items()}
 
 
 def ranked_rates(clients, scenario, divisor, digits):
-    down, up = (ranked_values(clients, scenario, rate(field, divisor), digits, "highest") for field in (DOWNLOAD, UPLOAD))
+    down, up = (ranked_values(clients, scenario, rate(field, divisor), digits, "highest",
+                              {client for client in clients if unsteady(scenario, client, field)}) for field in (DOWNLOAD, UPLOAD))
     return {client: f"{down[client]} / {up[client]}" for client in clients}
 
 
@@ -602,11 +640,62 @@ if NO_LOADED_LATENCY in releases or TERMINAL_NO_LOADED_LATENCY in releases:
         + table(["Path", "Client", *(label for label, _, _ in probe_metrics)], probe_rows) + "\n\n"
     )
 
+DEFAULTS = {tool: TOOLS[tool] for tool in ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest")
+            if tool in pins["tools"]}
+WITH_REFERENCE = DEFAULTS | {"iperf3": "iperf3 (reference)"}
+LOSS_CLIENTS = [(tool, "chrome") for tool in DEFAULTS] + [REFERENCE]
+timed = all(measure(*case) for case in (
+    *((scenario, client, same_seconds(direction))
+      for scenario in (LIGHT_LOSS, LOSS) for client in LOSS_CLIENTS for direction in ("down", "up")),
+    *((UNCAPPED, (tool, "firefox"), same_seconds("down")) for tool in DEFAULTS)))
+SECONDS = f"second {SAME_SECONDS.start} to {SAME_SECONDS.stop}"
+
+
+def loss_table(scenario, digits):
+    metrics = [
+        *([("Same seconds", same_seconds, digits, "highest")] if timed else []),
+        ("Reported by the tool", lambda direction: rate({"down": DOWNLOAD, "up": UPLOAD}[direction]), digits, None),
+        ("Whole transfer", whole_transfer, digits, None),
+        ("Length (s)", phase_seconds, 1, None),
+    ]
+    columns = [[ranked_values(LOSS_CLIENTS, scenario, metric(direction), places, preference) for direction in ("down", "up")]
+               for _, metric, places, preference in metrics]
+    gaps = [off_whole_transfer("down", DOWNLOAD), off_whole_transfer("up", UPLOAD)]
+    return table(
+        ["Download / upload, Mbit/s", *(heading for heading, *_ in metrics), "Reported against whole transfer (%)"],
+        [[TOOLS[client[0]], *(f"{down[client]} / {up[client]}" for down, up in columns),
+          " / ".join(latest_value(scenario, client, gap, 0, signed=True) for gap in gaps)] for client in LOSS_CLIENTS],
+    )
+
+
+loss_reason = """A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
+seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
+speed it reports therefore depends on that timing, not only on the server."""
+loss_text = (f"""{loss_reason} The charts show what crossed the line from {SECONDS} of every transfer instead,
+measured by the bench in the same way for every tool ("Same seconds" in the tables)."""
+             if timed else
+             f"""**These results are not a ranking.** {loss_reason} This run did not record what crossed the line in each second, so no
+test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer.""")
+loss_text += """ Tests that open more
+connections usually get more through on such a line, whatever the server.
+
+"Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
+leaves out the fast start reports less than that."""
+firefox_text = "Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. " + (
+    f"The chart therefore shows what crossed the line from {SECONDS} of every download. The uploads are the reported speeds." if timed else
+    "This run did not record what crossed the line in each second, so it does not rank them.")
+loss_tables = "\n\n".join(f"**{title}**\n\n{loss_table(scenario, digits)}" for title, scenario, digits in (
+    ("0.1 % of packets lost, 1 Gbit/s line, Chrome", LIGHT_LOSS, 0), ("1 % of packets lost, 100 Mbit/s line, Chrome", LOSS, 1)))
+
 summary_heading = "\n\n".join([
     "### Shaped throughput",
     "Download / upload medians. Browser rows use Chrome. The loss test uses a 100 Mbit/s link, "
-    "1% loss in each direction and 40 ms RTT.",
+    "1% loss in each direction and 40 ms RTT. Its reported rates are not a ranking, see "
+    "[Lines that lose packets](#lines-that-lose-packets).",
     shape_table,
+    "### Lines that lose packets",
+    loss_text,
+    loss_tables,
     "### 10 Gbit/s upload spread",
     "Each cell shows the median [25th, 75th percentile] and number of VMs. The last column uses matched "
     "same-VM, same-pass iperf3 rates. A lower achieved rate can come from any part of the test setup.",
@@ -617,7 +706,7 @@ summary_heading = "\n\n".join([
     "[25th, 75th percentile] and number of VMs after reducing the matched pass differences within each VM. " + match_timing,
     agreement_table,
     "### Unshaped throughput and client CPU",
-    uncapped_method + "\n" + "Each maximum is the fastest retained pass in that direction. "
+    uncapped_method + "\n" + firefox_text + "\n" + "Each maximum is the fastest retained pass in that direction. "
     "The two maxima can come from different passes. Client CPU divides browser process-tree CPU "
     "(browser rows) or container cgroup CPU (native rows, where recorded) by total shaper GB.",
     uncapped_table,
@@ -646,9 +735,6 @@ summary_heading = "\n\n".join([
     fifo_deltas,
 ])
 
-DEFAULTS = {tool: TOOLS[tool] for tool in ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest")
-            if tool in pins["tools"]}
-WITH_REFERENCE = DEFAULTS | {"iperf3": "iperf3 (reference)"}
 COMMAND_LINE = {"graphite-meter-client": "Graphite Meter", "librespeed-cli": "LibreSpeed", "iperf3": "iperf3 (reference)"}
 CORRECTED = "Corrected for CPU mix."
 RATE, WORK = "Gbit/s, higher is faster.", "CPU seconds per GB, lower is better."
@@ -662,12 +748,29 @@ def both_ways(scenario, browser, metrics, digits, preference, place):
 GBIT = [rate(field, 1000) for field in (DOWNLOAD, UPLOAD)]
 MBIT = [rate(field) for field in (DOWNLOAD, UPLOAD)]
 SERVER_CPU = [phase_cpu(direction) for direction in ("down", "up")]
+
+
+def loss_chart(scenario, share, line, digits):
+    if timed:
+        title, unit, metrics, preference = (f"How much gets through when {share} of packets get lost?",
+                                            f"Mbit/s on the line, {SECONDS} of every transfer.",
+                                            [same_seconds("down"), same_seconds("up")], "highest")
+    else:
+        title, unit, metrics, preference = (f"What do they report when {share} of packets get lost?",
+                                            "Mbit/s. Not a ranking, tests count different seconds.", MBIT, None)
+    return (title, f"{line} line, 40 ms ping, Chrome. {unit}", WITH_REFERENCE, "Mbit/s",
+            both_ways(scenario, "chrome", metrics, digits, preference, f"at {share} packet loss"))
+
+
 # stem: title, conditions, rows, unit, columns (heading, scenario, browser, metric, digits, best, name in prose)
 CHARTS = {
     "speed-chrome": ("How fast a connection can each test measure in Chrome?", f"No speed limit on the line. {RATE} {CORRECTED}",
                      DEFAULTS, "Gbit/s", both_ways(UNCAPPED, "chrome", GBIT, 1, "highest", "without a speed limit in Chrome")),
     "speed-firefox": ("How fast a connection can each test measure in Firefox?", f"No speed limit on the line. {RATE} {CORRECTED}",
-                      DEFAULTS, "Gbit/s", both_ways(UNCAPPED, "firefox", GBIT, 1, "highest", "without a speed limit in Firefox")),
+                      DEFAULTS, "Gbit/s", [
+                          (f"Download, {SECONDS}", UNCAPPED, "firefox", same_seconds("down", 1000), 1, "highest", "download without a speed limit in Firefox")
+                          if timed else ("Download, not ranked", UNCAPPED, "firefox", GBIT[0], 1, None, ""),
+                          ("Upload", UNCAPPED, "firefox", GBIT[1], 1, "highest", "upload without a speed limit in Firefox")]),
     "speed-command-line": ("How fast are the command-line clients?", f"No speed limit on the line, no browser. {RATE} {CORRECTED}",
                            COMMAND_LINE, "Gbit/s", both_ways(UNCAPPED, None, GBIT, 0, "highest", "on the command line")),
     "speed-10-gigabit": ("How much of a 10 Gbit/s line do they reach in Chrome?",
@@ -677,12 +780,8 @@ CHARTS = {
                  "1 Gbit/s line. Difference from iperf3 on the same machine, closer to 0 is better.",
                  DEFAULTS, "%", [(f"In {browser.capitalize()}", PLAIN, browser, lambda row: paired(row, UPLOAD), 1, "closest",
                                   f"upload accuracy in {browser.capitalize()}") for browser in ("chrome", "firefox")]),
-    "loss-light": ("What do they report when 0.1 % of packets get lost?",
-                   "1 Gbit/s line, 40 ms ping, Chrome. Mbit/s. Test lengths differ, see the table below.",
-                   WITH_REFERENCE, "Mbit/s", both_ways(LIGHT_LOSS, "chrome", MBIT, 0, "highest", "at 0.1 % packet loss")),
-    "loss-heavy": ("What do they report when 1 % of packets get lost?",
-                   "100 Mbit/s line, 40 ms ping, Chrome. Mbit/s. Test lengths differ, see the table below.",
-                   WITH_REFERENCE, "Mbit/s", both_ways(LOSS, "chrome", MBIT, 1, "highest", "at 1 % packet loss")),
+    "loss-light": loss_chart(LIGHT_LOSS, "0.1 %", "1 Gbit/s", 0),
+    "loss-heavy": loss_chart(LOSS, "1 %", "100 Mbit/s", 1),
     "server-cpu": ("How much work does the server have to do?", f"1 Gbit/s line, Chrome. {WORK} {CORRECTED}",
                    WITH_REFERENCE, "s/GB", both_ways(PLAIN, "chrome", SERVER_CPU, 2, "lowest", "server CPU")),
     "server-cpu-nginx": ("How much work is it behind an nginx reverse proxy?",
@@ -740,7 +839,7 @@ def standing(stem, heading):
 def lags():
     for (stem, _), (values, labels, best, _, unit, phrase, names) in results.items():
         own = next((tool for tool in ("graphite-meter", "graphite-meter-client") if tool in values), None)
-        if own and own not in best:
+        if own and best and own not in best:
             unit = "" if unit == "%" else f" {unit}"
             yield (f"{phrase}: {labels[own]}{unit}, "
                    f"{' and '.join(names[tool] for tool in names if tool in best)} {labels[min(best)]}")
@@ -752,6 +851,9 @@ answers = f"""- **Fastest, no speed limit, Chrome:** download {standing("speed-c
 - **Least server CPU per GB, 1 Gbit/s:** download {standing("server-cpu", "Download")}; upload {standing("server-cpu", "Upload")}.
 - **Least server memory, 1 Gbit/s:** {standing("server-memory", "1 Gbit/s line")}.
 - **Where Graphite Meter is not first:**{behind}"""
+if not timed:
+    answers += """
+- **Not ranked:** speeds on lines that lose packets and downloads in Firefox without a speed limit. [Each test counts different seconds](#lines-that-lose-packets)."""
 
 counts = defaultdict(int)
 for cpu in this["cpus"].values():
@@ -761,12 +863,6 @@ correction = """GitHub hands out runners with different CPUs at random, and the 
 much data through a browser as the slowest. Figures that depend on the CPU are therefore given for the same machine mix in every
 run: the median for each of the five common CPU models, then their geometric mean, each model counting equally. Every tool runs
 on every machine and gets the same treatment."""
-duration_table = table(
-    ["Seconds, download / upload", "1 Gbit/s line", "0.1 % loss", "1 % loss"],
-    [[name, *(" / ".join(latest_value(scenario, (tool, "chrome" if tool in pins["tools"] else None), phase_seconds(direction))
-                         for direction in ("down", "up")) for scenario in (PLAIN, LIGHT_LOSS, LOSS))]
-     for tool, name in WITH_REFERENCE.items()],
-)
 
 
 def by_cpu_table(title, scenario, metric, digits):
@@ -810,6 +906,8 @@ overview = f"""## Latest GitHub runner results
 
 {shown("speed-firefox")}
 
+{firefox_text} [Reported speeds]({report}/#unshaped-throughput-and-client-cpu)
+
 {correction} This run had {machine_mix}. [Values for each CPU model]({report}/#figures-by-runner-cpu)
 
 {shown("speed-10-gigabit")}
@@ -825,14 +923,15 @@ There is no network card in this setup, so these speeds show what the software c
 Download results differ from iperf3 by {download_error}. On a 30 Mbit/s upload line with a long queue, the Chrome uploads differ
 by: {queue_error}. [All differences]({report}/#matched-1-gbits-agreement) · [Upload counter checks]({report}/#upload-counter-checks) · [Latency]({report}/#idle-latency-against-icmp)
 
+### Lines that lose packets
+
 {shown("loss-light")}
 
 {shown("loss-heavy")}
 
-**Test lengths differ.** Each tool keeps its own default length, and some stop early. A transfer starts fast and slows down
-once packets get lost, so on these lines a short test can read higher than a long one. iperf3 leaves out its first 2 seconds.
+{loss_text}
 
-{duration_table}
+{loss_tables}
 
 ### Server load
 

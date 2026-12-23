@@ -28,7 +28,7 @@ if (published) {
       "loadedLatencyUpMs", "browserCpuSeconds", "clientCpuSeconds", "clientMemoryPeakBytes",
     ]),
     linkBytes: fields(run.linkBytes, ["down", "up"]),
-    serverPhases: directions(run.serverPhases, ["bytes", "cpuSeconds", "directionBytes", "milliseconds", "steadyBytes", "steadyCpuSeconds"]),
+    serverPhases: directions(run.serverPhases, ["bytes", "cpuSeconds", "directionBytes", "milliseconds", "steadyBytes", "steadyCpuSeconds", "secondBytes"]),
     queues: directions(run.queues, ["loadedSamples", "medianQueueMs", "medianOwnLinkMbit"]),
   }));
   writeFileSync(process.env.SB_REPORT_DATA, JSON.stringify({ runs: measurements, noisy }));
@@ -105,7 +105,7 @@ for (let scenario of scenarios) {
         ? "One bulk TCP flow each way shares the link. A tool's share grows over its run as its flows take their part, and each tool averages a different window, so there is no single reference: compare the tools with each other and with iperf3 (4 TCP streams). Each run's median share, measured on the shaper, is in the raw data."
         : fillable
           ? (published ? "Differences use the modeled TCP payload rate. QUIC rows retain their reported rates without a TCP percentage." : "Error is against the quantity each tool says it reports.")
-          : "iperf3 does not fill this link, so it has no accuracy reference: compare the tools with each other and with iperf3 (4 TCP streams).",
+          : "iperf3 does not fill this link, so there is no accuracy reference. The speed can change during a transfer and each tool counts different seconds, so reported rates do not rank the tools.",
       fifo ? "" : "Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference.",
       published && scenario.proxy ? "iperf3 bypasses nginx and measures the direct shaped path as a control." : "",
       published ? "" : scenario.note ?? "",

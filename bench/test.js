@@ -118,6 +118,26 @@ test("serverPhases separates steady-state CPU after the first 1.5 s ramp on phas
   assert.equal(split.down.steadyBytes, 25 * 10_100_000);
 });
 
+test("serverPhases records what the shaper delivered per second, from the transfer's start and through its pauses", () => {
+  const samples = [[0, 0, 0, 0, 0, 0, 0]];
+  const add = (intervals, tx, down) => {
+    for (let i = 0; i < intervals; i++) {
+      const last = samples.at(-1);
+      samples.push([last[0] + 100, 0, 0, 0, last[4] + tx, last[5] + down, 0]);
+    }
+  };
+  add(6, 100_000, 100_000); // page load
+  add(10, 0, 0);
+  add(12, 10_000_000, 9_000_000);
+  add(4, 0, 0);
+  add(9, 5_000_000, 5_000_000);
+  // One unreadable counter is bridged from its neighbours.
+  samples[20][5] = null;
+  const split = serverPhases(samples);
+  assert.deepEqual(split.down.secondBytes, [90_000_000, 38_000_000]);
+  assert.deepEqual(split.up.secondBytes, []);
+});
+
 test("reference.analyse computes FIFO queue delay and skips unshaped scenarios", () => {
   assert.equal(analyse([], { downMbit: null, upMbit: null }), null);
   // 30 Mbit/s upload => 3.75 MB/s; 750,000 bytes backlog = 200 ms queue delay
