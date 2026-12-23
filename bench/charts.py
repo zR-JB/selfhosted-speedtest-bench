@@ -79,20 +79,25 @@ def bars(stem, title, subtitle, names, columns, *, shared_scale):
         _save(figure, stem, theme_name)
 
 
-def lines(stem, title, subtitle, names, series, days, *, changed_at, digits):
+def lines(stem, title, subtitle, names, series, days, *, changed_at, digits, relative=False):
     """One line per tool over the published runs, broken where the bench began to measure differently."""
+    label = (lambda value: f"{value:+.0f} %" if round(value) else "0 %") if relative else f"{{:.{digits}f}}".format
     title, subtitle, top = _headed(title, subtitle)
-    height, right, last = top + 330, 218, len(days) - 1
-    highest = max(value for values in series.values() for value in values if value is not None) * 1.08
+    left, right = (72, 236) if relative else (40, 218)
+    height, last = top + 330, len(days) - 1
+    known = [value for values in series.values() for value in values if value is not None]
+    highest, lowest = max(known) * 1.08, min(0, min(known) * 1.08)
     for theme_name, theme in THEMES.items():
         figure, _ = _canvas(height, theme, title, subtitle)
-        plot = figure.add_axes((40 / WIDTH, 34 / height, (WIDTH - 40 - right) / WIDTH, (height - top - 62) / height),
-                               facecolor="none", xlim=(-0.4, last + 0.4), ylim=(0, highest))
+        plot = figure.add_axes((left / WIDTH, 34 / height, (WIDTH - left - right) / WIDTH, (height - top - 62) / height),
+                               facecolor="none", xlim=(-0.4, last + 0.4), ylim=(lowest, highest))
         plot.spines[:].set_visible(False)
         plot.grid(axis="y", color=theme["grid"], linewidth=0.8)
         plot.set_axisbelow(True)
         plot.tick_params(length=0, labelsize=14 * 0.72, labelcolor=theme["muted"], pad=7)
         plot.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(5))
+        if relative:
+            plot.yaxis.set_major_formatter(lambda value, _: label(value))
         shown = [index for index in range(0, last, 5) if last - index > 2] + [last]
         plot.set_xticks(shown, [datetime.fromisoformat(days[index]).strftime("%d.%m.") for index in shown])
         for tool, values in reversed(series.items()):
@@ -105,7 +110,7 @@ def lines(stem, title, subtitle, names, series, days, *, changed_at, digits):
             plot.axvline(changed_at - 0.5, color=theme["muted"], linewidth=1.2, linestyle=(0, (4, 3)))
             plot.text(changed_at - 0.7, highest, "measurement changed", color=theme["muted"], fontsize=14 * 0.72, ha="right")
         ends = sorted((values[last], tool) for tool, values in series.items() if values[last] is not None)
-        gap = highest * 21 / (height - top - 62)
+        gap = (highest - lowest) * 21 / (height - top - 62)
         places = [value for value, _ in ends]
         for index in range(1, len(places)):
             places[index] = max(places[index], places[index - 1] + gap)
@@ -113,6 +118,6 @@ def lines(stem, title, subtitle, names, series, days, *, changed_at, digits):
             places[index] = min(places[index], highest - gap * (len(places) - 1 - index))
         for (value, tool), place in zip(ends, places, strict=True):
             plot.plot([last + 0.2, last + 1], [value, place], color=theme["tools"][SLOTS[tool]], linewidth=1.6, clip_on=False)
-            plot.text(last + 1.2, place, f"{value:.{digits}f}  {names[tool]}", color=theme["ink"], fontsize=15 * 0.72,
+            plot.text(last + 1.2, place, f"{label(value)}  {names[tool]}", color=theme["ink"], fontsize=15 * 0.72,
                       va="center_baseline")
         _save(figure, stem, theme_name)

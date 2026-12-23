@@ -1023,23 +1023,34 @@ Below-ceiling rates can reflect any constraint on the end-to-end transfer.
 if not historical:
     changed_at = next((index for index, entry in enumerate(published) if entry["steered"]), len(published))
     days = [entry["day"] for entry in published]
-    history_parts = []
-    for stem, title, note, scenario, metric, digits, unit in (
-        ("download", "Has the fastest measurable download changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[0], 1, "Gbit/s"),
-        ("upload", "Has the fastest measurable upload changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[1], 1, "Gbit/s"),
-        ("server-cpu", "Has the server's work for an upload changed?", f"Chrome, 1 Gbit/s line. {WORK} {CORRECTED}", PLAIN, SERVER_CPU[1], 2, "s/GB"),
-        ("memory", "Has the server's memory use changed?", "Chrome, 1 Gbit/s line. Highest use during a test, MB, lower is better.", PLAIN, peak_memory, 1, "MB"),
-    ):
-        clients = {tool: (tool, "chrome") for tool in DEFAULTS}
-        series = {tool: history.standardised(published, scenario, client, metric) if CORRECTED in note
-                  else [point(list(history.by_vm(entry, scenario, client, metric).values())) for entry in published]
-                  for tool, client in clients.items()}
-        charts.lines(f"results/history-{stem}", title, note, DEFAULTS, series, days, changed_at=changed_at, digits=digits)
+    clients = {tool: (tool, "chrome") for tool in DEFAULTS}
+
+    def trend(stem, title, note, series, digits, unit, **style):
+        charts.lines(f"results/history-{stem}", title, note, DEFAULTS, series, days, changed_at=changed_at, digits=digits, **style)
         rows = [[f"{datetime.fromisoformat(entry['day']):%d.%m.%Y}", entry["version"],
                  *(number(series[tool][index], digits) for tool in DEFAULTS)] for index, entry in enumerate(published)]
-        history_parts.append(
-            f"{picture(f'results/history-{stem}', f'{title} {unit}, values in the table below.')}\n\n<details><summary>Values, {unit}</summary>\n\n"
-            + table(["Run", "Graphite Meter version", *DEFAULTS.values()], rows) + "\n\n</details>")
+        return (f"{picture(f'results/history-{stem}', f'{title} {unit}, values in the table below.')}\n\n<details><summary>Values, {unit}</summary>\n\n"
+                + table(["Run", "Graphite Meter version", *DEFAULTS.values()], rows) + "\n\n</details>")
+
+    history_parts = [
+        trend(stem, title, note, {tool: history.standardised(published, scenario, client, metric) if CORRECTED in note
+                                  else [point(list(history.by_vm(entry, scenario, client, metric).values())) for entry in published]
+                                  for tool, client in clients.items()}, digits, unit)
+        for stem, title, note, scenario, metric, digits, unit in (
+            ("download", "Has the fastest measurable download changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[0], 1, "Gbit/s"),
+            ("upload", "Has the fastest measurable upload changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[1], 1, "Gbit/s"),
+            ("server-cpu", "Has the server's work for an upload changed?", f"Chrome, 1 Gbit/s line. {WORK} {CORRECTED}", PLAIN, SERVER_CPU[1], 2, "s/GB"),
+            ("memory", "Has the server's memory use changed?", "Chrome, 1 Gbit/s line. Highest use during a test, MB, lower is better.", PLAIN, peak_memory, 1, "MB"),
+        )]
+    relative_parts = [
+        trend(f"relative-{stem}", title, f"{note} OpenSpeedTest on the same machine = 0 %.",
+              {tool: [history.against(entry, scenario, client, clients["openspeedtest"], metric) for entry in published]
+               for tool, client in clients.items()}, 0, "% from OpenSpeedTest", relative=True)
+        for stem, title, note, scenario, metric in (
+            ("download", "Who downloads faster on the same machine?", "Chrome, no speed limit. Higher is better.", UNCAPPED, GBIT[0]),
+            ("upload", "Who uploads faster on the same machine?", "Chrome, 10 Gbit/s line. Higher is better.", FAST, GBIT[1]),
+            ("download-cpu", "Whose server works less for a download?", "Chrome, 1 Gbit/s line. Lower is better.", PLAIN, SERVER_CPU[0]),
+        )]
     history_block = f"""<!-- historic-trends-start -->
 ## History
 
@@ -1052,6 +1063,14 @@ CPU cores ([#31]({repo}/pull/31)). Before, part of its work, and of the servers'
 That held back the other tools' uploads the most, and their upload rates rose a lot on that day. Do not compare speed or CPU values across the line.
 
 {"\n\n".join(history_parts)}
+
+### Compared on the same machine
+
+Each machine runs every tool. Comparing a tool with OpenSpeedTest on the same machine removes much of the difference between machines, but
+the gap itself can depend on the CPU, so the mix of a run still plays a part. Each point is the median of the differences. The line at #31
+still applies: it changed the tools' results by different amounts.
+
+{"\n\n".join(relative_parts)}
 <!-- historic-trends-end -->"""
     h_end = original.index("<!-- historic-trends-end -->") + len("<!-- historic-trends-end -->")
     readme.write_text(original[:start] + overview + history_block + original[h_end:])

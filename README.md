@@ -277,6 +277,105 @@ That held back the other tools' uploads the most, and their upload rates rose a 
 | 22.12.2026 | 0.15.0 | 15.2 | 48.0 | 78.6 | 22.4 | 29.2 |
 
 </details>
+
+### Compared on the same machine
+
+Each machine runs every tool. Comparing a tool with OpenSpeedTest on the same machine removes much of the difference between machines, but
+the gap itself can depend on the CPU, so the mix of a run still plays a part. Each point is the median of the differences. The line at #31
+still applies: it changed the tools' results by different amounts.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/history-relative-download-dark.png">
+  <img src="results/history-relative-download-light.png" alt="Who downloads faster on the same machine? % from OpenSpeedTest, values in the table below." width="700">
+</picture>
+
+<details><summary>Values, % from OpenSpeedTest</summary>
+
+| Run | Graphite Meter version | Graphite Meter | LibreSpeed (Go) | LibreSpeed (PHP) | LibreSpeed (Rust) | OpenSpeedTest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18.10.2026 | 0.13.1 | 33 | 10 | 14 | 13 | 0 |
+| 19.10.2026 | 0.13.2 | 34 | 10 | 13 | 11 | 0 |
+| 22.10.2026 | 0.13.4 | 55 | 8 | 9 | 8 | 0 |
+| 01.11.2026 | 0.13.4 | 77 | 10 | 11 | 10 | 0 |
+| 14.11.2026 | 0.14.3 | 62 | 8 | 11 | 10 | 0 |
+| 15.11.2026 | 0.14.3 | 70 | 8 | 7 | 10 | 0 |
+| 15.11.2026 | 0.14.3 | 66 | 7 | 5 | 7 | 0 |
+| 22.11.2026 | 0.14.4 | 73 | 4 | 3 | 2 | 0 |
+| 22.11.2026 | 0.14.5 | 68 | 7 | 8 | 5 | 0 |
+| 02.12.2026 | 0.14.6 | 54 | 7 | 9 | 8 | 0 |
+| 07.12.2026 | 0.14.7 | 69 | 8 | 8 | 5 | 0 |
+| 08.12.2026 | 0.14.8 | 40 | 6 | 8 | 5 | 0 |
+| 09.12.2026 | 0.14.9 | 65 | 6 | 6 | 5 | 0 |
+| 09.12.2026 | 0.14.10 | 55 | 5 | 6 | 4 | 0 |
+| 12.12.2026 | 0.14.11 | 64 | 5 | 6 | 5 | 0 |
+| 14.12.2026 | 0.14.12 | 81 | 5 | 4 | 5 | 0 |
+| 14.12.2026 | 0.14.13 | 60 | 8 | 9 | 8 | 0 |
+| 20.12.2026 | 0.14.14 | 82 | 5 | 4 | 2 | 0 |
+| 22.12.2026 | 0.15.0 | 77 | 11 | 11 | 13 | 0 |
+
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/history-relative-upload-dark.png">
+  <img src="results/history-relative-upload-light.png" alt="Who uploads faster on the same machine? % from OpenSpeedTest, values in the table below." width="700">
+</picture>
+
+<details><summary>Values, % from OpenSpeedTest</summary>
+
+| Run | Graphite Meter version | Graphite Meter | LibreSpeed (Go) | LibreSpeed (PHP) | LibreSpeed (Rust) | OpenSpeedTest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18.10.2026 | 0.13.1 | 7 | -5 | -5 | -6 | 0 |
+| 19.10.2026 | 0.13.2 | 8 | -4 | -5 | -6 | 0 |
+| 22.10.2026 | 0.13.4 | 25 | -4 | -3 | -5 | 0 |
+| 01.11.2026 | 0.13.4 | 25 | -3 | -3 | -5 | 0 |
+| 14.11.2026 | 0.14.3 | 16 | -4 | -5 | -5 | 0 |
+| 15.11.2026 | 0.14.3 | 17 | -3 | -4 | -3 | 0 |
+| 15.11.2026 | 0.14.3 | 17 | -3 | -3 | -4 | 0 |
+| 22.11.2026 | 0.14.4 | 22 | -4 | -4 | -4 | 0 |
+| 22.11.2026 | 0.14.5 | 6 | -5 | -5 | -4 | 0 |
+| 02.12.2026 | 0.14.6 | 9 | -4 | -4 | -4 | 0 |
+| 07.12.2026 | 0.14.7 | 25 | -3 | -3 | -5 | 0 |
+| 08.12.2026 | 0.14.8 | 27 | -4 | -3 | -4 | 0 |
+| 09.12.2026 | 0.14.9 | 29 | -3 | -3 | -4 | 0 |
+| 09.12.2026 | 0.14.10 | 28 | -3 | -4 | -3 | 0 |
+| 12.12.2026 | 0.14.11 | 27 | -3 | -3 | -3 | 0 |
+| 14.12.2026 | 0.14.12 | 18 | -4 | -4 | -4 | 0 |
+| 14.12.2026 | 0.14.13 | 18 | -3 | -4 | -4 | 0 |
+| 20.12.2026 | 0.14.14 | 24 | -3 | -3 | -3 | 0 |
+| 22.12.2026 | 0.15.0 | -8 | -2 | -2 | -3 | 0 |
+
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/history-relative-download-cpu-dark.png">
+  <img src="results/history-relative-download-cpu-light.png" alt="Whose server works less for a download? % from OpenSpeedTest, values in the table below." width="700">
+</picture>
+
+<details><summary>Values, % from OpenSpeedTest</summary>
+
+| Run | Graphite Meter version | Graphite Meter | LibreSpeed (Go) | LibreSpeed (PHP) | LibreSpeed (Rust) | OpenSpeedTest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18.10.2026 | 0.13.1 | — | — | — | — | — |
+| 19.10.2026 | 0.13.2 | — | — | — | — | — |
+| 22.10.2026 | 0.13.4 | — | — | — | — | — |
+| 01.11.2026 | 0.13.4 | 49 | 95 | 85 | 69 | 0 |
+| 14.11.2026 | 0.14.3 | 87 | 106 | 107 | 65 | 0 |
+| 15.11.2026 | 0.14.3 | 123 | 143 | 160 | 130 | 0 |
+| 15.11.2026 | 0.14.3 | 126 | 90 | 137 | 77 | 0 |
+| 22.11.2026 | 0.14.4 | 85 | 155 | 182 | 133 | 0 |
+| 22.11.2026 | 0.14.5 | 94 | 170 | 197 | 121 | 0 |
+| 02.12.2026 | 0.14.6 | 43 | 145 | 137 | 92 | 0 |
+| 07.12.2026 | 0.14.7 | -13 | 139 | 162 | 128 | 0 |
+| 08.12.2026 | 0.14.8 | -6 | 104 | 120 | 55 | 0 |
+| 09.12.2026 | 0.14.9 | 40 | 163 | 181 | 125 | 0 |
+| 09.12.2026 | 0.14.10 | 40 | 135 | 159 | 117 | 0 |
+| 12.12.2026 | 0.14.11 | 31 | 177 | 234 | 125 | 0 |
+| 14.12.2026 | 0.14.12 | 38 | 140 | 188 | 125 | 0 |
+| 14.12.2026 | 0.14.13 | 17 | 114 | 128 | 95 | 0 |
+| 20.12.2026 | 0.14.14 | 58 | 177 | 225 | 148 | 0 |
+| 22.12.2026 | 0.15.0 | -40 | 109 | 149 | 86 | 0 |
+
+</details>
 <!-- historic-trends-end -->
 
 ## What runs
