@@ -63,6 +63,13 @@ def by_vm(run, scenario, client, metric):
     return {job: median(passes) for job, passes in values.items()}
 
 
+def against(run, scenario, client, reference, metric):
+    """Median over the run's machines of the difference in % from `reference` on the same machine."""
+    own, theirs = (by_vm(run, scenario, each, metric) for each in (client, reference))
+    gaps = [100 * (own[job] / theirs[job] - 1) for job in own.keys() & theirs.keys()]
+    return median(gaps) if gaps else None
+
+
 def by_cpu(run, scenario, client, metric):
     values = defaultdict(list)
     for job, value in by_vm(run, scenario, client, metric).items():
