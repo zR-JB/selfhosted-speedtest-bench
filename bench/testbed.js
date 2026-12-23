@@ -407,8 +407,8 @@ export async function serverCgroup(name = C.server) {
   };
 }
 
-// Samples the server side every 100 ms from the host: the CPU of the server-side cgroups and the bytes on the server
-// namespaces' links, so a run's CPU can be split by phase. A file that cannot be read gives null, never a guess.
+// Samples every 100 ms from the host: the CPU of the server-side cgroups, the bytes on the server namespaces' links, so
+// a run's CPU can be split by phase, and the bytes the shaper delivered. An unreadable file gives null, never a guess.
 export async function startServerSampler(cgroups, namespaces) {
   const inspect = (name, field) => podman("inspect", "-f", `{{.State.${field}}}`, name);
   const paths = await Promise.all(cgroups.map((name) => inspect(name, "CgroupPath")));
@@ -418,11 +418,15 @@ export async function startServerSampler(cgroups, namespaces) {
     const field = (key) => Number(stat.find((line) => line.startsWith(`${key} `))?.split(" ")[1] ?? NaN);
     return [field("user_usec"), field("system_usec")];
   };
-  const link = async (p) => {
-    const dev = (await readFile(`/proc/${p}/net/dev`, "utf8").catch(() => "")).split("\n");
-    const fields = dev.find((line) => line.trim().startsWith("eth0:"))?.split(":")[1].trim().split(/\s+/).map(Number);
-    return fields ? [fields[0], fields[8]] : [NaN, NaN];
+  const link = async (p, ...names) => {
+    const lines = (await readFile(`/proc/${p}/net/dev`, "utf8").catch(() => "")).split("\n").map((line) => line.trim());
+    return names.map((name) => {
+      const fields = lines.find((line) => line.startsWith(`${name}:`))?.split(":")[1].trim().split(/\s+/).map(Number);
+      return fields ? [fields[0], fields[8]] : [NaN, NaN];
+    });
   };
+  const shaper = await inspect(C.shaper, "Pid");
+  const uplinks = namespaces.length > 1 ? ["sv", "sv2"] : ["sv"];
   const total = (pairs) => {
     const [a, b] = pairs.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
     return Number.isFinite(a + b) ? [a, b] : [null, null];
@@ -430,8 +434,12 @@ export async function startServerSampler(cgroups, namespaces) {
   const samples = [];
   const sample = async () => {
     const t = performance.now();
-    const [cpus, links] = await Promise.all([Promise.all(paths.map(cpu)), Promise.all(pids.map(link))]);
-    samples.push([t, ...total(cpus), ...total(links)]);
+    const [cpus, links, [client, ...servers]] = await Promise.all([
+      Promise.all(paths.map(cpu)),
+      Promise.all(pids.map((p) => link(p, "eth0"))),
+      link(shaper, "cl", ...uplinks),
+    ]);
+    samples.push([t, ...total(cpus), ...total(links.flat()), total([client])[1], total(servers)[1]]);
   };
   let stopped = false;
   let timer;
@@ -463,6 +471,23 @@ const MIN_BYTES_PER_MS = 1e6 / 8 / 1000;
 const STEADY_SKIP_MS = 1500;
 const STEADY_MIN_PHASE_MS = 3000;
 
+// What the shaper delivered in each full second from the start of a transfer, pauses included. Blocks with less than a
+// tenth of the largest one's bytes are page loads, not the transfer.
+function secondBytes(samples, blocks, column) {
+  const largest = Math.max(...blocks.map((block) => block.bytes));
+  const transfer = blocks.filter((block) => block.bytes >= largest / 10);
+  const counts = samples.filter((sample) => sample[column] != null);
+  if (!transfer.length || !(counts[0]?.[0] <= transfer[0].start && counts.at(-1)[0] >= transfer.at(-1).end)) return [];
+  const delivered = (t) => {
+    const next = Math.max(1, counts.findIndex((sample) => sample[0] >= t));
+    const [before, after] = [counts[next - 1], counts[next]];
+    return before[column] + ((after[column] - before[column]) * (t - before[0])) / (after[0] - before[0]);
+  };
+  const { start } = transfer[0];
+  return Array.from({ length: Math.floor((transfer.at(-1).end - start) / 1000) }, (_, second) =>
+    Math.round(delivered(start + 1000 * (second + 1)) - delivered(start + 1000 * second)));
+}
+
 /** CPU seconds and bytes of each phase; down is what the server side sent, up what it received. */
 export function serverPhases(samples) {
   const intervals = [];
@@ -473,10 +498,11 @@ export function serverPhases(samples) {
     const [rx, tx, floor] = [rx1 - rx0, tx1 - tx0, MIN_BYTES_PER_MS * (t1 - t0)];
     const direction = tx > DOMINANT * rx && tx >= floor ? "down" : rx > DOMINANT * tx && rx >= floor ? "up" : "other";
     if (rx < 0 || tx < 0) continue;
-    intervals.push({ direction, cpu: (user1 - user0 + sys1 - sys0) / 1e6, rx, tx, ms: t1 - t0 });
+    intervals.push({ direction, cpu: (user1 - user0 + sys1 - sys0) / 1e6, rx, tx, t0, t1, ms: t1 - t0 });
   }
   const phaseTotals = () => ({ cpuSeconds: 0, bytes: 0, directionBytes: 0, milliseconds: 0, steadyCpuSeconds: 0, steadyBytes: 0 });
   const split = { down: phaseTotals(), up: phaseTotals(), other: phaseTotals() };
+  const blocks = { down: [], up: [], other: [] };
   for (let i = 0; i < intervals.length; ) {
     let j = i;
     while (j < intervals.length && intervals[j].direction === intervals[i].direction) j++;
@@ -486,11 +512,15 @@ export function serverPhases(samples) {
     for (let k = i; k < j; k++) blockMs += intervals[k].ms;
     const collectSteady = phase !== "other" && blockMs >= STEADY_MIN_PHASE_MS;
     let elapsed = 0;
+    const block = { start: intervals[i].t0, end: intervals[j - 1].t1, bytes: 0 };
+    blocks[phase].push(block);
     for (; i < j; i++) {
       const { cpu, rx, tx, ms } = intervals[i];
       totals.cpuSeconds += cpu;
       totals.bytes += rx + tx;
-      totals.directionBytes += phase === "down" ? tx : phase === "up" ? rx : 0;
+      const directionBytes = phase === "down" ? tx : phase === "up" ? rx : 0;
+      totals.directionBytes += directionBytes;
+      block.bytes += directionBytes;
       totals.milliseconds += ms;
       if (collectSteady && elapsed >= STEADY_SKIP_MS) {
         totals.steadyCpuSeconds += cpu;
@@ -499,6 +529,8 @@ export function serverPhases(samples) {
       elapsed += ms;
     }
   }
+  split.down.secondBytes = secondBytes(samples, blocks.down, 5);
+  split.up.secondBytes = secondBytes(samples, blocks.up, 6);
   return split;
 }
 

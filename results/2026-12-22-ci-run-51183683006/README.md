@@ -26,7 +26,7 @@ and the benchmark source revision in local Git history. Use
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-firefox-dark.png">
-  <img src="./chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
+  <img src="./chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download, not ranked / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
 </picture>
 
 <picture>
@@ -99,20 +99,53 @@ machines, so speeds above 1 Gbit/s and CPU figures shift with the CPUs a run was
 
 ### Shaped throughput
 
-Download / upload medians. Browser rows use Chrome. The loss test uses a 100 Mbit/s link, 1% loss in each direction and 40 ms RTT.
+Download / upload medians. Browser rows use Chrome. The loss test uses a 100 Mbit/s link, 1% loss in each direction and 40 ms RTT. Its reported rates are not a ranking, see [Lines that lose packets](#lines-that-lose-packets).
 
 | Tool or client | 1 Gbit/s (Mbit/s) | 10 Gbit/s (Gbit/s) | 1% loss (Mbit/s) |
 | --- | ---: | ---: | ---: |
-| Graphite Meter · Chrome | **956.4** / **957.3** | **9.57** / 8.13 | **20.0** / 19.8 |
+| Graphite Meter · Chrome | **956.4** / **957.3** | **9.57** / 8.13 | 20.0 / 19.8 |
 | Graphite Meter without loaded latency · Chrome | **956.4** / 956.8 | 9.56 / **9.05** | 19.6 / 19.8 |
 | LibreSpeed (Go) · Chrome | 954.5 / 950.0 | 9.54 / 8.47 | 16.9 / 9.7 |
 | LibreSpeed (PHP) · Chrome | 955.0 / 944.0 | 9.53 / 8.47 | 16.8 / 9.7 |
 | LibreSpeed (Rust) · Chrome | 954.5 / 951.0 | 9.53 / 8.42 | 17.4 / 9.6 |
-| OpenSpeedTest · Chrome | 955.2 / 953.8 | 9.55 / 8.45 | 19.6 / **19.9** |
-| Graphite Meter Terminal | 956.3 / **956.7** | **9.56** / **9.56** | **19.5** / **19.5** |
-| Graphite Meter Terminal without loaded latency | **956.4** / **956.7** | **9.56** / **9.56** | 19.4 / **19.5** |
+| OpenSpeedTest · Chrome | 955.2 / 953.8 | 9.55 / 8.45 | 19.6 / 19.9 |
+| Graphite Meter Terminal | 956.3 / **956.7** | **9.56** / **9.56** | 19.5 / 19.5 |
+| Graphite Meter Terminal without loaded latency | **956.4** / **956.7** | **9.56** / **9.56** | 19.4 / 19.5 |
 | LibreSpeed CLI | 940.5 / 873.6 | 9.36 / 8.12 | 10.9 / 11.3 |
 | iperf3 (reference) | 956.4 / 956.4 | 9.56 / 9.56 | 12.8 / 12.8 |
+
+### Lines that lose packets
+
+**These results are not a ranking.** A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
+seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
+speed it reports therefore depends on that timing, not only on the server. This run did not record what crossed the line in each second, so no
+test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer. Tests that open more
+connections usually get more through on such a line, whatever the server.
+
+"Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
+leaves out the fast start reports less than that.
+
+**0.1 % of packets lost, 1 Gbit/s line, Chrome**
+
+| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Graphite Meter | 84 / 89 | 109 / 106 | 11.3 / 13.1 | -21 / -11 |
+| LibreSpeed (Go) | 95 / 59 | 118 / 78 | 6.9 / 9.9 | -20 / -26 |
+| LibreSpeed (PHP) | 96 / 36 | 125 / 54 | 6.9 / 11.2 | -19 / -31 |
+| LibreSpeed (Rust) | 102 / 56 | 126 / 73 | 6.9 / 10.2 | -22 / -23 |
+| OpenSpeedTest | 75 / 89 | 108 / 106 | 14.7 / 12.8 | -27 / -16 |
+| iperf3 (reference) | 51 / 49 | 77 / 73 | 12.3 / 12.2 | -34 / -32 |
+
+**1 % of packets lost, 100 Mbit/s line, Chrome**
+
+| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: |
+| Graphite Meter | 20.0 / 19.8 | 23.2 / 20.4 | 11.3 / 12.8 | -13 / -3 |
+| LibreSpeed (Go) | 16.9 / 9.7 | 17.9 / 10.7 | 11.3 / 15.8 | -7 / -8 |
+| LibreSpeed (PHP) | 16.8 / 9.7 | 17.9 / 10.6 | 11.3 / 15.8 | -8 / -7 |
+| LibreSpeed (Rust) | 17.4 / 9.6 | 18.5 / 10.4 | 11.1 / 15.8 | -6 / -8 |
+| OpenSpeedTest | 19.6 / 19.9 | 20.9 / 20.6 | 14.7 / 12.4 | -7 / -2 |
+| iperf3 (reference) | 12.8 / 12.8 | 14.9 / 15.0 | 12.3 / 12.2 | -14 / -14 |
 
 ### 10 Gbit/s upload spread
 
@@ -167,6 +200,7 @@ Unshaped runs remove the rate limit and artificial delay, with offloads enabled.
 server one vCPU and the client two. The tool, client, server and VM can all affect the observed rate.
 These are single-test results on a virtual link. Production capacity also depends on the network and
 simultaneous demand.
+Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. This run did not record what crossed the line in each second, so it does not rank them.
 Each maximum is the fastest retained pass in that direction. The two maxima can come from different passes. Client CPU divides browser process-tree CPU (browser rows) or container cgroup CPU (native rows, where recorded) by total shaper GB.
 
 | Tool or client | Median down / up (Gbit/s) | Max down / up (Gbit/s) | Client CPU (s/GB) |
@@ -178,7 +212,7 @@ Each maximum is the fastest retained pass in that direction. The two maxima can 
 | LibreSpeed (Rust) · Chrome | 11.5 / 7.8 | 17.5 / 12.5 | 1.54 |
 | OpenSpeedTest · Chrome | 10.6 / 8.1 | 14.9 / 13.2 | 1.55 |
 | Graphite Meter · Firefox | 5.9 / 9.5 | 8.7 / 17.8 | 2.27 |
-| Graphite Meter without loaded latency · Firefox | **6.5** / **9.9** | 9.1 / 18.0 | 1.85 |
+| Graphite Meter without loaded latency · Firefox | 6.5 / **9.9** | 9.1 / 18.0 | 1.85 |
 | LibreSpeed (Go) · Firefox | 2.3 / 6.0 | 3.4 / 8.7 | 3.58 |
 | LibreSpeed (PHP) · Firefox | 2.3 / 6.1 | 3.6 / 8.3 | 3.60 |
 | LibreSpeed (Rust) · Firefox | 2.3 / 6.3 | 3.4 / 8.6 | 3.55 |
@@ -636,7 +670,7 @@ Link rate 300 / 30 Mbit/s; payload rate 286.9 / 28.7 Mbit/s. Differences use the
 
 ## 100/100 Mbit/s, 40 ms RTT, 1 % loss each way, fq_codel
 
-Link rate 100 / 100 Mbit/s; payload rate 95.6 / 95.6 Mbit/s. iperf3 does not fill this link, so it has no accuracy reference: compare the tools with each other and with iperf3 (4 TCP streams). Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
+Link rate 100 / 100 Mbit/s; payload rate 95.6 / 95.6 Mbit/s. iperf3 does not fill this link, so there is no accuracy reference. The speed can change during a transfer and each tool counts different seconds, so reported rates do not rank the tools. Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
 
 | Tool | Runs ok | Reports | Download Mbit/s | vs TCP model | Upload Mbit/s | vs TCP model | Idle ms (base) | Loaded down ms (ref) | Loaded up ms (ref) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -659,7 +693,7 @@ Link rate 100 / 100 Mbit/s; payload rate 95.6 / 95.6 Mbit/s. iperf3 does not fil
 
 ## 1/1 Gbit/s, 40 ms RTT, 0.1 % loss each way, fq_codel
 
-Link rate 1000 / 1000 Mbit/s; payload rate 956.4 / 956.4 Mbit/s. iperf3 does not fill this link, so it has no accuracy reference: compare the tools with each other and with iperf3 (4 TCP streams). Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
+Link rate 1000 / 1000 Mbit/s; payload rate 956.4 / 956.4 Mbit/s. iperf3 does not fill this link, so there is no accuracy reference. The speed can change during a transfer and each tool counts different seconds, so reported rates do not rank the tools. Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
 
 | Tool | Runs ok | Reports | Download Mbit/s | vs TCP model | Upload Mbit/s | vs TCP model | Idle ms (base) | Loaded down ms (ref) | Loaded up ms (ref) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -689,7 +723,7 @@ Link rate 1000 / 1000 Mbit/s; payload rate 956.4 / 956.4 Mbit/s. iperf3 does not
 
 ## 300/300 Mbit/s, 160 ms RTT, fq_codel
 
-Link rate 300 / 300 Mbit/s; payload rate 286.9 / 286.9 Mbit/s. iperf3 does not fill this link, so it has no accuracy reference: compare the tools with each other and with iperf3 (4 TCP streams). Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
+Link rate 300 / 300 Mbit/s; payload rate 286.9 / 286.9 Mbit/s. iperf3 does not fill this link, so there is no accuracy reference. The speed can change during a transfer and each tool counts different seconds, so reported rates do not rank the tools. Under fq_codel a latency probe skips the bulk queue, so loaded latency has no reference. Rates show median [25th, 75th percentile].
 
 | Tool | Runs ok | Reports | Download Mbit/s | vs TCP model | Upload Mbit/s | vs TCP model | Idle ms (base) | Loaded down ms (ref) | Loaded up ms (ref) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
