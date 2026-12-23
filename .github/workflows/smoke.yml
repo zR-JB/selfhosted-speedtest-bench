@@ -73,19 +73,11 @@ jobs:
       - name: Verify report renderer on latest archive
         run: |
           python3 -m pip install --quiet --only-binary=:all: matplotlib
-          python3 -m py_compile bench/charts.py bench/report.py
+          python3 -m py_compile bench/*.py
           latest=$(ls -d results/*-ci-run-* | sort | tail -n 1)
           run_id=${latest##*-ci-run-}
+          rm results/history-*.png "$latest"/*.png
           python3 bench/report.py "$run_id" --from-archive --rerender
-          for f in results/history-trends-dark.png results/history-trends-light.png \
-                   results/history-relative-dark.png results/history-relative-light.png; do
-            test -s "$f"
-          done
-          for f in chart-throughput-dark chart-throughput-light \
-                   chart-accuracy-dark chart-accuracy-light \
-                   chart-resources-dark chart-resources-light \
-                   chart-transports-dark chart-transports-light \
-                   chart-paths-dark chart-paths-light \
-                   chart-hardware-dark chart-hardware-light; do
-            test -s "$latest/$f.png"
+          grep -oE 'results/[^" ]+\.png' README.md | while read -r image; do
+            test -s "$image"
           done
