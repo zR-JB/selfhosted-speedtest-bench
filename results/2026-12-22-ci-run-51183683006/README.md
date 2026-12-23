@@ -17,15 +17,72 @@ the root README. Regenerating the detailed pass tables requires all 15 job artif
 and the benchmark source revision in local Git history. Use
 `python3 bench/report.py 51183683006 /path/to/artifacts --rerender` while they remain available.
 
+## Charts
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-chrome-dark.png">
+  <img src="./chart-speed-chrome-light.png" alt="How fast a connection can each test measure in Chrome? Download / Upload, Gbit/s: Graphite Meter 18.7 / 7.7; LibreSpeed (Go) 12.0 / 7.5; LibreSpeed (PHP) 11.9 / 7.6; LibreSpeed (Rust) 12.1 / 7.5; OpenSpeedTest 10.5 / 8.0." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-firefox-dark.png">
+  <img src="./chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-command-line-dark.png">
+  <img src="./chart-speed-command-line-light.png" alt="How fast are the command-line clients? Download / Upload, Gbit/s: Graphite Meter 122 / 202; LibreSpeed 29 / 18; iperf3 (reference) 34 / 66." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-10-gigabit-dark.png">
+  <img src="./chart-speed-10-gigabit-light.png" alt="How much of a 10 Gbit/s line do they reach in Chrome? Download / Upload, Gbit/s: Graphite Meter 9.6 / 7.4; LibreSpeed (Go) 9.3 / 7.7; LibreSpeed (PHP) 9.4 / 7.7; LibreSpeed (Rust) 9.4 / 7.7; OpenSpeedTest 9.2 / 7.9; iperf3 (reference) 9.6 / 9.6." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-accuracy-dark.png">
+  <img src="./chart-accuracy-light.png" alt="How far is the upload result from the real speed? In Chrome / In Firefox, %: Graphite Meter +0.1 % / 0.0 %; LibreSpeed (Go) -0.7 % / -3.9 %; LibreSpeed (PHP) -1.3 % / -4.0 %; LibreSpeed (Rust) -0.6 % / -4.0 %; OpenSpeedTest -0.3 % / -1.1 %." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-loss-light-dark.png">
+  <img src="./chart-loss-light-light.png" alt="What do they report when 0.1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 84 / 89; LibreSpeed (Go) 95 / 59; LibreSpeed (PHP) 96 / 36; LibreSpeed (Rust) 102 / 56; OpenSpeedTest 75 / 89; iperf3 (reference) 51 / 49." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-loss-heavy-dark.png">
+  <img src="./chart-loss-heavy-light.png" alt="What do they report when 1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 20.0 / 19.8; LibreSpeed (Go) 16.9 / 9.7; LibreSpeed (PHP) 16.8 / 9.7; LibreSpeed (Rust) 17.4 / 9.6; OpenSpeedTest 19.6 / 19.9; iperf3 (reference) 12.8 / 12.8." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-cpu-dark.png">
+  <img src="./chart-server-cpu-light.png" alt="How much work does the server have to do? Download / Upload, s/GB: Graphite Meter 0.06 / 0.06; LibreSpeed (Go) 0.24 / 3.62; LibreSpeed (PHP) 0.27 / 3.60; LibreSpeed (Rust) 0.19 / 2.64; OpenSpeedTest 0.10 / 2.89; iperf3 (reference) 0.19 / 2.82." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-cpu-nginx-dark.png">
+  <img src="./chart-server-cpu-nginx-light.png" alt="How much work is it behind an nginx reverse proxy? Download / Upload, s/GB: Graphite Meter 1.19 / 4.91; LibreSpeed (PHP) 2.17 / 3.93; OpenSpeedTest 1.57 / 3.90." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-memory-dark.png">
+  <img src="./chart-server-memory-light.png" alt="How much memory does the server need? 100 Mbit/s line / 1 Gbit/s line, MB: Graphite Meter 8.2 / 15.2; LibreSpeed (Go) 33.7 / 48.0; LibreSpeed (PHP) 64.2 / 78.6; LibreSpeed (Rust) 8.1 / 22.4; OpenSpeedTest 11.5 / 29.2; iperf3 (reference) 5.6 / 19.2." width="700">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./chart-browser-cpu-dark.png">
+  <img src="./chart-browser-cpu-light.png" alt="How hard does each test make Chrome work? 100 Mbit/s line / No speed limit, s/GB: Graphite Meter 60.5 / 1.27; LibreSpeed (Go) 36.2 / 1.54; LibreSpeed (PHP) 37.3 / 1.55; LibreSpeed (Rust) 37.8 / 1.55; OpenSpeedTest 43.3 / 1.59." width="700">
+</picture>
+
 ## Tested versions
 
 | Tested release | Version |
 | --- | ---: |
-| Graphite Meter Browser | 0.15.0 |
+| Graphite Meter | 0.15.0 |
 | Graphite Meter without loaded latency | 0.15.0 |
-| LibreSpeed | 6.3.3 |
-| LibreSpeed Go backend | 1.1.6 |
-| LibreSpeed Rust backend | 1.4.0 |
+| LibreSpeed (Go) | 1.1.6 |
+| LibreSpeed (PHP) | 6.3.3 |
+| LibreSpeed (Rust) | 1.4.0 |
 | OpenSpeedTest | 2.5.4 |
 | Graphite Meter Terminal | 0.15.0 |
 | Graphite Meter Terminal without loaded latency | 0.15.0 |
@@ -36,10 +93,9 @@ and the benchmark source revision in local Git history. Use
 
 ## Overview data
 
-We take each VM’s median over its retained passes, then summarize across VMs. A VM contributes once,
-with up to two passes. Large marks show medians across VMs. Lines span the middle 50%, and small
-marks show VM values where plotted. The spreads describe these runners. Sample sizes and exact
-values are in the linked tables.
+Each machine counts once, with the median of up to two passes. The tables show plain medians across this run's
+machines, so speeds above 1 Gbit/s and CPU figures shift with the CPUs a run was given. Use
+[Figures by runner CPU](#figures-by-runner-cpu) to compare runs.
 
 ### Shaped throughput
 
@@ -47,11 +103,11 @@ Download / upload medians. Browser rows use Chrome. The loss test uses a 100 Mbi
 
 | Tool or client | 1 Gbit/s (Mbit/s) | 10 Gbit/s (Gbit/s) | 1% loss (Mbit/s) |
 | --- | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | **956.4** / **957.3** | **9.57** / 8.13 | **20.0** / 19.8 |
+| Graphite Meter · Chrome | **956.4** / **957.3** | **9.57** / 8.13 | **20.0** / 19.8 |
 | Graphite Meter without loaded latency · Chrome | **956.4** / 956.8 | 9.56 / **9.05** | 19.6 / 19.8 |
-| LibreSpeed · Chrome | 955.0 / 944.0 | 9.53 / 8.47 | 16.8 / 9.7 |
-| LibreSpeed Go backend · Chrome | 954.5 / 950.0 | 9.54 / 8.47 | 16.9 / 9.7 |
-| LibreSpeed Rust backend · Chrome | 954.5 / 951.0 | 9.53 / 8.42 | 17.4 / 9.6 |
+| LibreSpeed (Go) · Chrome | 954.5 / 950.0 | 9.54 / 8.47 | 16.9 / 9.7 |
+| LibreSpeed (PHP) · Chrome | 955.0 / 944.0 | 9.53 / 8.47 | 16.8 / 9.7 |
+| LibreSpeed (Rust) · Chrome | 954.5 / 951.0 | 9.53 / 8.42 | 17.4 / 9.6 |
 | OpenSpeedTest · Chrome | 955.2 / 953.8 | 9.55 / 8.45 | 19.6 / **19.9** |
 | Graphite Meter Terminal | 956.3 / **956.7** | **9.56** / **9.56** | **19.5** / **19.5** |
 | Graphite Meter Terminal without loaded latency | **956.4** / **956.7** | **9.56** / **9.56** | 19.4 / **19.5** |
@@ -62,21 +118,21 @@ Download / upload medians. Browser rows use Chrome. The loss test uses a 100 Mbi
 
 Each cell shows the median [25th, 75th percentile] and number of VMs. The last column uses matched same-VM, same-pass iperf3 rates. A lower achieved rate can come from any part of the test setup.
 
-Graphite Meter Browser’s same-pass upload difference from OpenSpeedTest in Chrome was **-0.67 Gbit/s** (middle 50% -0.77 to -0.15). Graphite Meter Browser reported more on **3/15 matched VMs**.
+Graphite Meter’s same-pass upload difference from OpenSpeedTest in Chrome was **-0.67 Gbit/s** (middle 50% -0.77 to -0.15). Graphite Meter reported more on **3/15 matched VMs**.
 
 | Tool or client | Upload (Gbit/s) | Paired difference from iperf3 (%) |
 | --- | ---: | ---: |
-| Graphite Meter Browser · Chrome | 8.13 [7.12, 9.35] (n=15) | -15.0 [-25.5, -2.3] (n=15) |
+| Graphite Meter · Chrome | 8.13 [7.12, 9.35] (n=15) | -15.0 [-25.5, -2.3] (n=15) |
 | Graphite Meter without loaded latency · Chrome | 9.05 [8.16, 9.56] (n=15) | -5.3 [-14.7, 0.0] (n=15) |
-| LibreSpeed · Chrome | 8.47 [7.52, 9.44] (n=15) | -11.4 [-21.3, -1.3] (n=15) |
-| LibreSpeed Go backend · Chrome | 8.47 [7.57, 9.48] (n=15) | -11.4 [-20.8, -0.9] (n=15) |
-| LibreSpeed Rust backend · Chrome | 8.42 [7.52, 9.43] (n=15) | -12.0 [-21.3, -1.4] (n=15) |
+| LibreSpeed (Go) · Chrome | 8.47 [7.57, 9.48] (n=15) | -11.4 [-20.8, -0.9] (n=15) |
+| LibreSpeed (PHP) · Chrome | 8.47 [7.52, 9.44] (n=15) | -11.4 [-21.3, -1.3] (n=15) |
+| LibreSpeed (Rust) · Chrome | 8.42 [7.52, 9.43] (n=15) | -12.0 [-21.3, -1.4] (n=15) |
 | OpenSpeedTest · Chrome | 8.45 [7.86, 9.50] (n=15) | -11.7 [-17.8, -0.7] (n=15) |
-| Graphite Meter Browser · Firefox | 8.96 [7.56, 9.55] (n=15) | -6.4 [-20.9, -0.2] (n=15) |
+| Graphite Meter · Firefox | 8.96 [7.56, 9.55] (n=15) | -6.4 [-20.9, -0.2] (n=15) |
 | Graphite Meter without loaded latency · Firefox | 9.44 [8.25, 9.56] (n=15) | -1.4 [-13.8, 0.0] (n=15) |
-| LibreSpeed · Firefox | 6.42 [6.18, 7.31] (n=15) | -32.9 [-35.4, -23.5] (n=15) |
-| LibreSpeed Go backend · Firefox | 6.50 [6.17, 7.27] (n=15) | -32.0 [-35.5, -24.0] (n=15) |
-| LibreSpeed Rust backend · Firefox | 6.41 [6.13, 7.17] (n=15) | -32.9 [-35.9, -25.1] (n=15) |
+| LibreSpeed (Go) · Firefox | 6.50 [6.17, 7.27] (n=15) | -32.0 [-35.5, -24.0] (n=15) |
+| LibreSpeed (PHP) · Firefox | 6.42 [6.18, 7.31] (n=15) | -32.9 [-35.4, -23.5] (n=15) |
+| LibreSpeed (Rust) · Firefox | 6.41 [6.13, 7.17] (n=15) | -32.9 [-35.9, -25.1] (n=15) |
 | OpenSpeedTest · Firefox | 7.12 [6.89, 7.85] (n=15) | -25.5 [-28.0, -17.9] (n=15) |
 | Graphite Meter Terminal | 9.56 [9.56, 9.56] (n=15) | 0.0 [0.0, 0.0] (n=15) |
 | Graphite Meter Terminal without loaded latency | 9.56 [9.56, 9.56] (n=15) | 0.0 [0.0, 0.0] (n=15) |
@@ -89,17 +145,17 @@ Signed percentage differences from iperf3 on the same VM and pass. Each cell sho
 
 | Tool or client | Download difference (%) | Upload difference (%) |
 | --- | ---: | ---: |
-| Graphite Meter Browser · Chrome | **0.0** [0.0, 0.0] (n=15) | +0.1 [+0.1, +0.1] (n=15) |
+| Graphite Meter · Chrome | **0.0** [0.0, 0.0] (n=15) | +0.1 [+0.1, +0.1] (n=15) |
 | Graphite Meter without loaded latency · Chrome | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
-| LibreSpeed · Chrome | -0.1 [-0.2, 0.0] (n=15) | -1.3 [-1.6, -1.0] (n=15) |
-| LibreSpeed Go backend · Chrome | -0.2 [-0.3, -0.1] (n=15) | -0.7 [-0.9, -0.2] (n=15) |
-| LibreSpeed Rust backend · Chrome | -0.2 [-0.4, -0.2] (n=15) | -0.6 [-1.0, -0.2] (n=15) |
+| LibreSpeed (Go) · Chrome | -0.2 [-0.3, -0.1] (n=15) | -0.7 [-0.9, -0.2] (n=15) |
+| LibreSpeed (PHP) · Chrome | -0.1 [-0.2, 0.0] (n=15) | -1.3 [-1.6, -1.0] (n=15) |
+| LibreSpeed (Rust) · Chrome | -0.2 [-0.4, -0.2] (n=15) | -0.6 [-1.0, -0.2] (n=15) |
 | OpenSpeedTest · Chrome | -0.1 [-0.1, 0.0] (n=15) | -0.3 [-0.4, -0.1] (n=15) |
-| Graphite Meter Browser · Firefox | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
+| Graphite Meter · Firefox | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
 | Graphite Meter without loaded latency · Firefox | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
-| LibreSpeed · Firefox | -1.3 [-2.9, -0.7] (n=15) | -4.0 [-4.5, -3.8] (n=15) |
-| LibreSpeed Go backend · Firefox | -2.0 [-3.1, -1.7] (n=15) | -3.9 [-4.6, -3.1] (n=15) |
-| LibreSpeed Rust backend · Firefox | -1.3 [-3.7, -0.8] (n=15) | -4.0 [-4.8, -3.8] (n=15) |
+| LibreSpeed (Go) · Firefox | -2.0 [-3.1, -1.7] (n=15) | -3.9 [-4.6, -3.1] (n=15) |
+| LibreSpeed (PHP) · Firefox | -1.3 [-2.9, -0.7] (n=15) | -4.0 [-4.5, -3.8] (n=15) |
+| LibreSpeed (Rust) · Firefox | -1.3 [-3.7, -0.8] (n=15) | -4.0 [-4.8, -3.8] (n=15) |
 | OpenSpeedTest · Firefox | -0.2 [-0.3, -0.1] (n=15) | -1.1 [-2.0, -0.4] (n=15) |
 | Graphite Meter Terminal | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, 0.0] (n=15) |
 | Graphite Meter Terminal without loaded latency | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, 0.0] (n=15) |
@@ -115,17 +171,17 @@ Each maximum is the fastest retained pass in that direction. The two maxima can 
 
 | Tool or client | Median down / up (Gbit/s) | Max down / up (Gbit/s) | Client CPU (s/GB) |
 | --- | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 18.6 / 7.7 | 28.4 / 13.6 | 1.28 |
+| Graphite Meter · Chrome | 18.6 / 7.7 | 28.4 / 13.6 | 1.28 |
 | Graphite Meter without loaded latency · Chrome | **19.9** / **8.5** | 29.4 / 14.3 | 1.08 |
-| LibreSpeed · Chrome | 11.6 / 7.9 | 17.2 / 12.5 | 1.52 |
-| LibreSpeed Go backend · Chrome | 11.7 / 7.8 | 17.3 / 12.5 | 1.50 |
-| LibreSpeed Rust backend · Chrome | 11.5 / 7.8 | 17.5 / 12.5 | 1.54 |
+| LibreSpeed (Go) · Chrome | 11.7 / 7.8 | 17.3 / 12.5 | 1.50 |
+| LibreSpeed (PHP) · Chrome | 11.6 / 7.9 | 17.2 / 12.5 | 1.52 |
+| LibreSpeed (Rust) · Chrome | 11.5 / 7.8 | 17.5 / 12.5 | 1.54 |
 | OpenSpeedTest · Chrome | 10.6 / 8.1 | 14.9 / 13.2 | 1.55 |
-| Graphite Meter Browser · Firefox | 5.9 / 9.5 | 8.7 / 17.8 | 2.27 |
+| Graphite Meter · Firefox | 5.9 / 9.5 | 8.7 / 17.8 | 2.27 |
 | Graphite Meter without loaded latency · Firefox | **6.5** / **9.9** | 9.1 / 18.0 | 1.85 |
-| LibreSpeed · Firefox | 2.3 / 6.1 | 3.6 / 8.3 | 3.60 |
-| LibreSpeed Go backend · Firefox | 2.3 / 6.0 | 3.4 / 8.7 | 3.58 |
-| LibreSpeed Rust backend · Firefox | 2.3 / 6.3 | 3.4 / 8.6 | 3.55 |
+| LibreSpeed (Go) · Firefox | 2.3 / 6.0 | 3.4 / 8.7 | 3.58 |
+| LibreSpeed (PHP) · Firefox | 2.3 / 6.1 | 3.6 / 8.3 | 3.60 |
+| LibreSpeed (Rust) · Firefox | 2.3 / 6.3 | 3.4 / 8.6 | 3.55 |
 | OpenSpeedTest · Firefox | 3.7 / 6.9 | 5.9 / 9.8 | 3.12 |
 | Graphite Meter Terminal | 121.2 / 194.8 | 232.7 / 361.8 | 0.03 |
 | Graphite Meter Terminal without loaded latency | **123.2** / **211.2** | 230.8 / 285.1 | 0.03 |
@@ -151,46 +207,44 @@ Graphite Meter Terminal had a higher upload rate than iperf3 on **15 of 15 VMs**
 
 Server CPU is container CPU time per decimal GB of server-interface traffic during each phase (counting both directions), or total container CPU per shaper GB on unshaped. Peak memory is per-run container memory.peak in decimal MB. Client CPU divides browser process-tree CPU (browser rows) or container cgroup CPU (native rows) by shaper GB.
 
-**Run durations & early stopping (1 Gbit/s medians, down / up):** Each tool runs with its own default duration. Graphite Meter Browser and LibreSpeed stop transfer stages early once throughput stabilizes, while OpenSpeedTest and the native CLI clients run their full fixed windows; early stopping lowers total server CPU and bytes moved per test, while `s/GB` normalizes CPU per gigabyte over each tool’s active transfer phase. Measured 1 Gbit/s phase durations in this run: Graphite Meter Browser **6.5 / 6.5 s** (Chrome) and **6.5 / 6.5 s** (Firefox), LibreSpeed (Chrome) **7.0 / 8.4 s**, OpenSpeedTest (Chrome) **14.8 / 12.4 s**, Graphite Meter Terminal **11.4 / 11.5 s**, LibreSpeed CLI **15.7 / 15.1 s**, and iperf3 **12.1 / 12.1 s**.
-
 | Tool or client | Down / up (Mbit/s) | Down CPU (s/GB) | Up CPU (s/GB) | Peak RAM (MB) |
 | --- | ---: | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 956.4 / 957.3 | 0.067 | 0.068 | 15.2 |
+| Graphite Meter · Chrome | 956.4 / 957.3 | 0.067 | 0.068 | 15.2 |
 | Graphite Meter without loaded latency · Chrome | 956.4 / 956.8 | **0.065** | **0.064** | **14.9** |
-| LibreSpeed · Chrome | 955.0 / 944.0 | 0.278 | 3.992 | 78.6 |
-| LibreSpeed Go backend · Chrome | 954.5 / 950.0 | 0.249 | 4.091 | 48.0 |
-| LibreSpeed Rust backend · Chrome | 954.5 / 951.0 | 0.190 | 2.777 | 22.4 |
+| LibreSpeed (Go) · Chrome | 954.5 / 950.0 | 0.249 | 4.091 | 48.0 |
+| LibreSpeed (PHP) · Chrome | 955.0 / 944.0 | 0.278 | 3.992 | 78.6 |
+| LibreSpeed (Rust) · Chrome | 954.5 / 951.0 | 0.190 | 2.777 | 22.4 |
 | OpenSpeedTest · Chrome | 955.2 / 953.8 | 0.115 | 3.521 | 29.2 |
 | Graphite Meter Terminal | 956.3 / 956.7 | 0.058 | 0.054 | **14.8** |
 | Graphite Meter Terminal without loaded latency | 956.4 / 956.7 | **0.055** | **0.053** | 15.0 |
 | LibreSpeed CLI | 940.5 / 873.6 | 0.238 | 3.635 | 67.0 |
 | iperf3 (reference) | 956.4 / 956.4 | 0.185 | 3.467 | 19.2 |
-| Graphite Meter Browser · Firefox | 956.3 / 956.5 | 0.067 | 0.069 | 15.0 |
+| Graphite Meter · Firefox | 956.3 / 956.5 | 0.067 | 0.069 | 15.0 |
 | Graphite Meter without loaded latency · Firefox | 956.3 / 956.6 | **0.065** | **0.065** | **14.9** |
-| LibreSpeed · Firefox | 944.0 / 918.5 | 0.297 | 3.744 | 84.1 |
-| LibreSpeed Go backend · Firefox | 937.0 / 919.5 | 0.241 | 3.806 | 51.4 |
-| LibreSpeed Rust backend · Firefox | 943.5 / 918.5 | 0.190 | 3.129 | 25.9 |
+| LibreSpeed (Go) · Firefox | 937.0 / 919.5 | 0.241 | 3.806 | 51.4 |
+| LibreSpeed (PHP) · Firefox | 944.0 / 918.5 | 0.297 | 3.744 | 84.1 |
+| LibreSpeed (Rust) · Firefox | 943.5 / 918.5 | 0.190 | 3.129 | 25.9 |
 | OpenSpeedTest · Firefox | 954.5 / 945.8 | 0.117 | 3.498 | 29.3 |
 
 Absolute server CPU time for the complete 1 Gbit/s test and each transfer phase.
 
 | Tool or client | Down / up time (s) | Download (CPU s) | Upload (CPU s) | Test total (CPU s) |
 | --- | ---: | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 6.5 / 6.5 | 0.05 | 0.05 | 0.12 |
+| Graphite Meter · Chrome | 6.5 / 6.5 | 0.05 | 0.05 | 0.12 |
 | Graphite Meter without loaded latency · Chrome | 6.5 / 6.5 | 0.05 | 0.05 | 0.11 |
-| LibreSpeed · Chrome | 7.0 / 8.4 | 0.24 | 4.07 | 4.34 |
-| LibreSpeed Go backend · Chrome | 7.0 / 8.5 | 0.22 | 4.16 | 4.39 |
-| LibreSpeed Rust backend · Chrome | 7.0 / 8.6 | 0.16 | 2.78 | 2.96 |
+| LibreSpeed (Go) · Chrome | 7.0 / 8.5 | 0.22 | 4.16 | 4.39 |
+| LibreSpeed (PHP) · Chrome | 7.0 / 8.4 | 0.24 | 4.07 | 4.34 |
+| LibreSpeed (Rust) · Chrome | 7.0 / 8.6 | 0.16 | 2.78 | 2.96 |
 | OpenSpeedTest · Chrome | 14.8 / 12.4 | 0.21 | 5.42 | 5.69 |
 | Graphite Meter Terminal | 11.4 / 11.5 | 0.08 | 0.08 | 0.17 |
 | Graphite Meter Terminal without loaded latency | 11.4 / 11.4 | 0.08 | 0.08 | 0.15 |
 | LibreSpeed CLI | 15.7 / 15.1 | 0.47 | 6.57 | 7.03 |
 | iperf3 (reference) | 12.1 / 12.1 | 0.28 | 5.23 | 5.76 |
-| Graphite Meter Browser · Firefox | 6.5 / 6.5 | 0.05 | 0.05 | 0.12 |
+| Graphite Meter · Firefox | 6.5 / 6.5 | 0.05 | 0.05 | 0.12 |
 | Graphite Meter without loaded latency · Firefox | 6.5 / 6.5 | 0.05 | 0.05 | 0.11 |
-| LibreSpeed · Firefox | 6.8 / 8.1 | 0.24 | 3.48 | 3.75 |
-| LibreSpeed Go backend · Firefox | 6.8 / 8.2 | 0.20 | 3.47 | 3.69 |
-| LibreSpeed Rust backend · Firefox | 6.8 / 8.2 | 0.16 | 2.62 | 2.79 |
+| LibreSpeed (Go) · Firefox | 6.8 / 8.2 | 0.20 | 3.47 | 3.69 |
+| LibreSpeed (PHP) · Firefox | 6.8 / 8.1 | 0.24 | 3.48 | 3.75 |
+| LibreSpeed (Rust) · Firefox | 6.8 / 8.2 | 0.16 | 2.62 | 2.79 |
 | OpenSpeedTest · Firefox | 14.8 / 12.4 | 0.22 | 5.01 | 5.30 |
 
 ### Graphite Meter without loaded latency
@@ -219,17 +273,17 @@ timing window. A payload accounting check would require matching bytes and timin
 
 | Tool or client | App rate | Shaper | Server RX | Above iperf3 |
 | --- | ---: | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 957.3 | 1,000.3 | 953.9 [951.7, 957.7] (n=15) | 27/30 |
+| Graphite Meter · Chrome | 957.3 | 1,000.3 | 953.9 [951.7, 957.7] (n=15) | 27/30 |
 | Graphite Meter without loaded latency · Chrome | 956.8 | 995.6 | 956.1 [952.8, 957.8] (n=15) | 21/30 |
-| LibreSpeed · Chrome | 944.0 | 985.9 | 956.1 [935.4, 960.1] (n=15) | 1/30 |
-| LibreSpeed Go backend · Chrome | 950.0 | 992.4 | 955.9 [939.9, 963.9] (n=15) | 8/30 |
-| LibreSpeed Rust backend · Chrome | 951.0 | 993.8 | 927.2 [922.9, 936.4] (n=15) | 11/30 |
+| LibreSpeed (Go) · Chrome | 950.0 | 992.4 | 955.9 [939.9, 963.9] (n=15) | 8/30 |
+| LibreSpeed (PHP) · Chrome | 944.0 | 985.9 | 956.1 [935.4, 960.1] (n=15) | 1/30 |
+| LibreSpeed (Rust) · Chrome | 951.0 | 993.8 | 927.2 [922.9, 936.4] (n=15) | 11/30 |
 | OpenSpeedTest · Chrome | 953.8 | 1,000.0 | 974.5 [968.8, 976.3] (n=15) | 8/30 |
-| Graphite Meter Browser · Firefox | 956.5 | 997.8 | 948.0 [944.5, 954.8] (n=15) | 19/30 |
+| Graphite Meter · Firefox | 956.5 | 997.8 | 948.0 [944.5, 954.8] (n=15) | 19/30 |
 | Graphite Meter without loaded latency · Firefox | 956.6 | 996.6 | 949.9 [946.9, 954.4] (n=15) | 21/30 |
-| LibreSpeed · Firefox | 918.5 | 967.7 | 893.3 [834.8, 906.1] (n=15) | 0/30 |
-| LibreSpeed Go backend · Firefox | 919.5 | 969.4 | 889.1 [850.6, 893.9] (n=15) | 0/30 |
-| LibreSpeed Rust backend · Firefox | 918.5 | 963.1 | 840.2 [786.1, 893.1] (n=15) | 0/30 |
+| LibreSpeed (Go) · Firefox | 919.5 | 969.4 | 889.1 [850.6, 893.9] (n=15) | 0/30 |
+| LibreSpeed (PHP) · Firefox | 918.5 | 967.7 | 893.3 [834.8, 906.1] (n=15) | 0/30 |
+| LibreSpeed (Rust) · Firefox | 918.5 | 963.1 | 840.2 [786.1, 893.1] (n=15) | 0/30 |
 | OpenSpeedTest · Firefox | 945.8 | 999.1 | 946.0 [901.2, 967.3] (n=15) | 1/30 |
 | Graphite Meter Terminal | 956.7 | 998.4 | 973.9 [973.1, 975.9] (n=15) | 28/30 |
 | Graphite Meter Terminal without loaded latency | 956.7 | 1,000.6 | 981.0 [978.7, 982.0] (n=15) | 27/30 |
@@ -240,17 +294,17 @@ timing window. A payload accounting check would require matching bytes and timin
 
 | Tool or client | App rate | Shaper | Server RX | Above iperf3 |
 | --- | ---: | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 28.7 | 31.0 | 29.6 [29.5, 29.6] (n=15) | 20/30 |
+| Graphite Meter · Chrome | 28.7 | 31.0 | 29.6 [29.5, 29.6] (n=15) | 20/30 |
 | Graphite Meter without loaded latency · Chrome | 28.7 | 31.2 | 29.6 [29.6, 29.6] (n=15) | 15/30 |
-| LibreSpeed · Chrome | 29.0 | 31.1 | 29.8 [29.7, 29.8] (n=15) | 28/30 |
-| LibreSpeed Go backend · Chrome | 27.6 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 1/30 |
-| LibreSpeed Rust backend · Chrome | 27.4 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 0/30 |
+| LibreSpeed (Go) · Chrome | 27.6 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 1/30 |
+| LibreSpeed (PHP) · Chrome | 29.0 | 31.1 | 29.8 [29.7, 29.8] (n=15) | 28/30 |
+| LibreSpeed (Rust) · Chrome | 27.4 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 0/30 |
 | OpenSpeedTest · Chrome | 29.0 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 25/30 |
-| Graphite Meter Browser · Firefox | 28.7 | 31.0 | 29.5 [29.5, 29.6] (n=15) | 22/30 |
+| Graphite Meter · Firefox | 28.7 | 31.0 | 29.5 [29.5, 29.6] (n=15) | 22/30 |
 | Graphite Meter without loaded latency · Firefox | 28.7 | 31.1 | 29.6 [29.5, 29.6] (n=15) | 18/30 |
-| LibreSpeed · Firefox | 29.8 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 29/30 |
-| LibreSpeed Go backend · Firefox | 29.6 | 31.0 | 29.7 [29.6, 29.7] (n=15) | 30/30 |
-| LibreSpeed Rust backend · Firefox | 29.0 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 23/30 |
+| LibreSpeed (Go) · Firefox | 29.6 | 31.0 | 29.7 [29.6, 29.7] (n=15) | 30/30 |
+| LibreSpeed (PHP) · Firefox | 29.8 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 29/30 |
+| LibreSpeed (Rust) · Firefox | 29.0 | 31.1 | 29.7 [29.6, 29.7] (n=15) | 23/30 |
 | OpenSpeedTest · Firefox | 29.3 | 31.1 | 29.7 [29.6, 29.8] (n=15) | 27/30 |
 | Graphite Meter Terminal | 28.6 | 31.0 | 29.7 [29.6, 29.7] (n=15) | 14/30 |
 | Graphite Meter Terminal without loaded latency | 28.6 | 31.0 | 29.7 [29.6, 29.7] (n=15) | 13/30 |
@@ -267,17 +321,17 @@ Each cell shows the median paired difference in ms [25th, 75th percentile] and n
 
 | Tool or client | 20 ms path | 40 ms path | 160 ms path |
 | --- | ---: | ---: | ---: |
-| Graphite Meter Browser · Chrome | 0.0 [-0.1, 0.0] (n=15) | +0.1 [+0.1, +0.2] (n=15) | 0.0 [0.0, +0.1] (n=15) |
+| Graphite Meter · Chrome | 0.0 [-0.1, 0.0] (n=15) | +0.1 [+0.1, +0.2] (n=15) | 0.0 [0.0, +0.1] (n=15) |
 | Graphite Meter without loaded latency · Chrome | — | — | — |
-| LibreSpeed · Chrome | +0.1 [0.0, +0.2] (n=15) | +0.1 [+0.1, +0.2] (n=15) | +0.3 [-0.1, +0.3] (n=15) |
-| LibreSpeed Go backend · Chrome | -0.1 [-0.1, 0.0] (n=15) | 0.0 [-0.1, 0.0] (n=15) | -0.2 [-0.2, -0.2] (n=15) |
-| LibreSpeed Rust backend · Chrome | -0.1 [-0.1, 0.0] (n=15) | -0.1 [-0.1, 0.0] (n=15) | -0.2 [-0.2, -0.2] (n=15) |
+| LibreSpeed (Go) · Chrome | -0.1 [-0.1, 0.0] (n=15) | 0.0 [-0.1, 0.0] (n=15) | -0.2 [-0.2, -0.2] (n=15) |
+| LibreSpeed (PHP) · Chrome | +0.1 [0.0, +0.2] (n=15) | +0.1 [+0.1, +0.2] (n=15) | +0.3 [-0.1, +0.3] (n=15) |
+| LibreSpeed (Rust) · Chrome | -0.1 [-0.1, 0.0] (n=15) | -0.1 [-0.1, 0.0] (n=15) | -0.2 [-0.2, -0.2] (n=15) |
 | OpenSpeedTest · Chrome | -0.1 [-0.2, +0.4] (n=15) | -0.2 [-0.2, +0.1] (n=15) | +0.5 [+0.3, +0.8] (n=15) |
-| Graphite Meter Browser · Firefox | -0.2 [-0.2, -0.2] (n=15) | +0.3 [+0.2, +0.8] (n=15) | -0.2 [-0.2, -0.1] (n=15) |
+| Graphite Meter · Firefox | -0.2 [-0.2, -0.2] (n=15) | +0.3 [+0.2, +0.8] (n=15) | -0.2 [-0.2, -0.1] (n=15) |
 | Graphite Meter without loaded latency · Firefox | — | — | — |
-| LibreSpeed · Firefox | +1.1 [+0.8, +1.4] (n=15) | +0.9 [+0.8, +1.3] (n=15) | +1.3 [+1.2, +1.8] (n=15) |
-| LibreSpeed Go backend · Firefox | +0.8 [+0.8, +0.9] (n=15) | +0.9 [+0.8, +1.3] (n=15) | +1.3 [+0.8, +1.6] (n=15) |
-| LibreSpeed Rust backend · Firefox | +0.9 [+0.7, +1.3] (n=15) | +0.8 [+0.8, +1.0] (n=15) | +0.8 [+0.8, +1.3] (n=15) |
+| LibreSpeed (Go) · Firefox | +0.8 [+0.8, +0.9] (n=15) | +0.9 [+0.8, +1.3] (n=15) | +1.3 [+0.8, +1.6] (n=15) |
+| LibreSpeed (PHP) · Firefox | +1.1 [+0.8, +1.4] (n=15) | +0.9 [+0.8, +1.3] (n=15) | +1.3 [+1.2, +1.8] (n=15) |
+| LibreSpeed (Rust) · Firefox | +0.9 [+0.7, +1.3] (n=15) | +0.8 [+0.8, +1.0] (n=15) | +0.8 [+0.8, +1.3] (n=15) |
 | OpenSpeedTest · Firefox | -0.1 [-0.2, +0.3] (n=15) | +0.8 [+0.5, +0.8] (n=15) | +0.8 [+0.6, +0.8] (n=15) |
 | Graphite Meter Terminal | 0.0 [-0.1, 0.0] (n=15) | 0.0 [0.0, 0.0] (n=15) | -0.2 [-0.2, -0.2] (n=15) |
 | Graphite Meter Terminal without loaded latency | — | — | — |
@@ -289,9 +343,9 @@ Each cell shows the app’s reported latency followed by the queue-based estimat
 
 | Tool or client | During download (ms) | During upload (ms) |
 | --- | ---: | ---: |
-| Graphite Meter Browser · Chrome | 89.8 / 86.2 | 194.4 / 189.6 |
+| Graphite Meter · Chrome | 89.8 / 86.2 | 194.4 / 189.6 |
 | Graphite Meter without loaded latency · Chrome | — / 86.1 | — / 189.6 |
-| Graphite Meter Browser · Firefox | 95.5 / 86.2 | 194.8 / 189.2 |
+| Graphite Meter · Firefox | 95.5 / 86.2 | 194.8 / 189.2 |
 | Graphite Meter without loaded latency · Firefox | — / 86.5 | — / 189.9 |
 | Graphite Meter Terminal | 97.2 / 93.9 | 200.5 / 196.2 |
 | Graphite Meter Terminal without loaded latency | — / 94.1 | — / 197.0 |
@@ -300,12 +354,165 @@ Paired app minus queue estimate in ms, summarized within VMs, then across VMs.
 
 | Tool or client | During download (ms) | During upload (ms) |
 | --- | ---: | ---: |
-| Graphite Meter Browser · Chrome | +3.5 [+3.1, +4.2] (n=15) | +4.4 [+3.7, +6.4] (n=15) |
+| Graphite Meter · Chrome | +3.5 [+3.1, +4.2] (n=15) | +4.4 [+3.7, +6.4] (n=15) |
 | Graphite Meter without loaded latency · Chrome | — | — |
-| Graphite Meter Browser · Firefox | +9.6 [+7.1, +13.9] (n=15) | +5.0 [+4.0, +6.1] (n=15) |
+| Graphite Meter · Firefox | +9.6 [+7.1, +13.9] (n=15) | +5.0 [+4.0, +6.1] (n=15) |
 | Graphite Meter without loaded latency · Firefox | — | — |
 | Graphite Meter Terminal | +2.9 [+1.9, +4.4] (n=15) | +3.5 [+2.3, +4.8] (n=15) |
 | Graphite Meter Terminal without loaded latency | — | — |
+### Figures by runner CPU
+
+GitHub hands out runners with different CPUs at random, and the fastest model moves roughly two to four times as
+much data through a browser as the slowest. Figures that depend on the CPU are therefore given for the same machine mix in every
+run: the median for each of the five common CPU models, then their geometric mean, each model counting equally. Every tool runs
+on every machine and gets the same treatment.
+
+The number of machines is in brackets. 5 × EPYC 9V74, 3 × Xeon 6975P-C, 3 × Xeon 8573C, 2 × EPYC 9V45, 1 × EPYC 7763, 1 × another model.
+
+**Download without a speed limit (Gbit/s)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 27.6 | 18.6 | 23.6 | 16.8 | 11.3 | **18.7** |
+| LibreSpeed (Go) · Chrome | 16.5 | 11.7 | 13.7 | 10.6 | 9.0 | **12.0** |
+| LibreSpeed (PHP) · Chrome | 16.2 | 11.6 | 13.4 | 10.6 | 9.0 | **11.9** |
+| LibreSpeed (Rust) · Chrome | 16.6 | 11.5 | 13.7 | 10.8 | 9.2 | **12.1** |
+| OpenSpeedTest · Chrome | 14.4 | 10.6 | 11.6 | 9.7 | 7.4 | **10.5** |
+| Graphite Meter · Firefox | 8.6 | 5.9 | 7.3 | 5.6 | 4.1 | **6.1** |
+| LibreSpeed (Go) · Firefox | 3.3 | 2.3 | 2.5 | 2.0 | 1.6 | **2.3** |
+| LibreSpeed (PHP) · Firefox | 3.4 | 2.3 | 2.4 | 2.0 | 1.4 | **2.2** |
+| LibreSpeed (Rust) · Firefox | 3.1 | 2.3 | 2.6 | 2.0 | 1.5 | **2.2** |
+| OpenSpeedTest · Firefox | 5.7 | 3.7 | 3.9 | 2.8 | 2.1 | **3.5** |
+| Graphite Meter Terminal | 225.2 | 148.0 | 120.1 | 97.8 | 70.0 | **122.3** |
+| LibreSpeed CLI | 46.9 | 34.3 | 43.6 | 19.3 | 14.5 | **28.7** |
+| iperf3 (reference) | 61.0 | 36.3 | 40.8 | 22.5 | 23.3 | **34.3** |
+
+**Upload without a speed limit (Gbit/s)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 13.1 | 7.7 | 9.1 | 7.1 | 4.3 | **7.7** |
+| LibreSpeed (Go) · Chrome | 12.2 | 7.8 | 9.2 | 6.4 | 4.3 | **7.5** |
+| LibreSpeed (PHP) · Chrome | 12.4 | 7.9 | 9.5 | 6.3 | 4.4 | **7.6** |
+| LibreSpeed (Rust) · Chrome | 12.4 | 7.8 | 9.6 | 6.2 | 4.2 | **7.5** |
+| OpenSpeedTest · Chrome | 13.1 | 8.1 | 10.1 | 6.6 | 4.6 | **8.0** |
+| Graphite Meter · Firefox | 17.4 | 9.5 | 9.6 | 7.7 | 5.4 | **9.2** |
+| LibreSpeed (Go) · Firefox | 8.5 | 6.0 | 7.2 | 5.5 | 4.4 | **6.2** |
+| LibreSpeed (PHP) · Firefox | 8.1 | 6.1 | 6.9 | 5.6 | 4.4 | **6.1** |
+| LibreSpeed (Rust) · Firefox | 8.2 | 6.3 | 7.2 | 5.4 | 4.3 | **6.1** |
+| OpenSpeedTest · Firefox | 9.2 | 6.9 | 8.3 | 6.4 | 5.1 | **7.0** |
+| Graphite Meter Terminal | 337.3 | 203.6 | 184.3 | 181.4 | 145.1 | **201.6** |
+| LibreSpeed CLI | 26.1 | 20.5 | 20.8 | 14.8 | 11.9 | **18.1** |
+| iperf3 (reference) | 85.0 | 75.1 | 70.0 | 60.1 | 46.7 | **66.0** |
+
+**Download on a 10 Gbit/s line (Gbit/s)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 9.56 | 9.57 | 9.57 | 9.57 | 9.57 | **9.57** |
+| LibreSpeed (Go) · Chrome | 9.56 | 9.54 | 9.42 | 9.53 | 8.71 | **9.35** |
+| LibreSpeed (PHP) · Chrome | 9.56 | 9.55 | 9.50 | 9.53 | 8.76 | **9.37** |
+| LibreSpeed (Rust) · Chrome | 9.57 | 9.53 | 9.51 | 9.53 | 8.73 | **9.37** |
+| OpenSpeedTest · Chrome | 9.57 | 9.55 | 9.57 | 9.52 | 7.75 | **9.16** |
+| Graphite Meter · Firefox | 7.94 | 5.95 | 7.02 | 5.61 | 4.12 | **5.98** |
+| LibreSpeed (Go) · Firefox | 3.38 | 2.44 | 2.56 | 2.06 | 1.66 | **2.35** |
+| LibreSpeed (PHP) · Firefox | 3.15 | 2.53 | 2.69 | 2.15 | 1.46 | **2.32** |
+| LibreSpeed (Rust) · Firefox | 3.34 | 2.50 | 2.59 | 2.10 | 1.67 | **2.37** |
+| OpenSpeedTest · Firefox | 5.71 | 3.88 | 3.94 | 2.78 | 2.20 | **3.51** |
+| Graphite Meter Terminal | 9.56 | 9.56 | 9.56 | 9.56 | 9.56 | **9.56** |
+| LibreSpeed CLI | 9.36 | 9.35 | 9.36 | 9.36 | 9.35 | **9.36** |
+| iperf3 (reference) | 9.56 | 9.56 | 9.56 | 9.56 | 9.56 | **9.56** |
+
+**Upload on a 10 Gbit/s line (Gbit/s)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 9.56 | 8.13 | 9.08 | 7.13 | 4.29 | **7.36** |
+| LibreSpeed (Go) · Chrome | 9.55 | 8.47 | 9.41 | 7.63 | 4.70 | **7.71** |
+| LibreSpeed (PHP) · Chrome | 9.54 | 8.47 | 9.41 | 7.56 | 4.76 | **7.72** |
+| LibreSpeed (Rust) · Chrome | 9.54 | 8.42 | 9.43 | 7.55 | 4.78 | **7.71** |
+| OpenSpeedTest · Chrome | 9.51 | 8.45 | 9.48 | 7.91 | 5.22 | **7.94** |
+| Graphite Meter · Firefox | 9.56 | 8.96 | 9.26 | 7.53 | 5.15 | **7.90** |
+| LibreSpeed (Go) · Firefox | 7.63 | 6.50 | 7.23 | 6.18 | 4.88 | **6.41** |
+| LibreSpeed (PHP) · Firefox | 7.45 | 6.42 | 7.13 | 6.18 | 4.90 | **6.35** |
+| LibreSpeed (Rust) · Firefox | 7.88 | 6.41 | 7.12 | 6.20 | 4.95 | **6.44** |
+| OpenSpeedTest · Firefox | 8.51 | 6.86 | 8.07 | 6.96 | 5.54 | **7.11** |
+| Graphite Meter Terminal | 9.56 | 9.56 | 9.56 | 9.56 | 9.56 | **9.56** |
+| LibreSpeed CLI | 8.43 | 8.12 | 8.33 | 8.01 | 7.53 | **8.08** |
+| iperf3 (reference) | 9.56 | 9.56 | 9.56 | 9.56 | 9.56 | **9.56** |
+
+**Server CPU, download on a 1 Gbit/s line (s/GB)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 0.038 | 0.048 | 0.081 | 0.076 | 0.088 | **0.063** |
+| LibreSpeed (Go) · Chrome | 0.202 | 0.256 | 0.253 | 0.241 | 0.252 | **0.240** |
+| LibreSpeed (PHP) · Chrome | 0.235 | 0.299 | 0.278 | 0.279 | 0.277 | **0.273** |
+| LibreSpeed (Rust) · Chrome | 0.168 | 0.211 | 0.184 | 0.182 | 0.210 | **0.190** |
+| OpenSpeedTest · Chrome | 0.055 | 0.087 | 0.128 | 0.121 | 0.147 | **0.102** |
+| Graphite Meter · Firefox | 0.044 | 0.046 | 0.078 | 0.076 | 0.088 | **0.064** |
+| LibreSpeed (Go) · Firefox | 0.197 | 0.254 | 0.232 | 0.241 | 0.252 | **0.234** |
+| LibreSpeed (PHP) · Firefox | 0.263 | 0.325 | 0.292 | 0.295 | 0.297 | **0.294** |
+| LibreSpeed (Rust) · Firefox | 0.159 | 0.225 | 0.177 | 0.190 | 0.214 | **0.192** |
+| OpenSpeedTest · Firefox | 0.058 | 0.082 | 0.140 | 0.123 | 0.152 | **0.104** |
+| Graphite Meter Terminal | 0.023 | 0.044 | 0.066 | 0.067 | 0.083 | **0.052** |
+| LibreSpeed CLI | 0.181 | 0.243 | 0.232 | 0.241 | 0.246 | **0.227** |
+| iperf3 (reference) | 0.137 | 0.214 | 0.142 | 0.185 | 0.346 | **0.193** |
+
+**Server CPU, upload on a 1 Gbit/s line (s/GB)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 0.033 | 0.042 | 0.081 | 0.079 | 0.092 | **0.061** |
+| LibreSpeed (Go) · Chrome | 2.271 | 3.364 | 4.207 | 4.714 | 4.091 | **3.618** |
+| LibreSpeed (PHP) · Chrome | 2.038 | 3.549 | 4.303 | 4.843 | 3.992 | **3.597** |
+| LibreSpeed (Rust) · Chrome | 1.555 | 2.281 | 3.001 | 3.549 | 3.408 | **2.642** |
+| OpenSpeedTest · Chrome | 1.505 | 2.563 | 3.664 | 4.028 | 3.521 | **2.887** |
+| Graphite Meter · Firefox | 0.038 | 0.045 | 0.082 | 0.086 | 0.095 | **0.065** |
+| LibreSpeed (Go) · Firefox | 2.380 | 3.175 | 4.282 | 4.576 | 3.806 | **3.549** |
+| LibreSpeed (PHP) · Firefox | 2.073 | 3.384 | 4.267 | 4.675 | 3.744 | **3.498** |
+| LibreSpeed (Rust) · Firefox | 1.556 | 2.262 | 3.133 | 3.525 | 3.218 | **2.627** |
+| OpenSpeedTest · Firefox | 1.554 | 2.491 | 3.591 | 3.984 | 3.550 | **2.875** |
+| Graphite Meter Terminal | 0.023 | 0.040 | 0.064 | 0.062 | 0.077 | **0.049** |
+| LibreSpeed CLI | 1.966 | 2.448 | 3.691 | 4.013 | 3.778 | **3.062** |
+| iperf3 (reference) | 1.488 | 2.206 | 3.793 | 4.111 | 3.467 | **2.817** |
+
+**Client CPU on a 100 Mbit/s line (s/GB)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 48.11 | 59.25 | 58.10 | 59.51 | 82.36 | **60.52** |
+| LibreSpeed (Go) · Chrome | 32.98 | 33.54 | 32.81 | 34.12 | 49.90 | **36.16** |
+| LibreSpeed (PHP) · Chrome | 33.74 | 35.43 | 32.71 | 36.06 | 51.25 | **37.31** |
+| LibreSpeed (Rust) · Chrome | 34.42 | 35.41 | 34.57 | 36.12 | 50.44 | **37.76** |
+| OpenSpeedTest · Chrome | 40.02 | 40.94 | 37.03 | 41.54 | 60.56 | **43.33** |
+| Graphite Meter · Firefox | 79.00 | 98.53 | 92.63 | 105.89 | 126.28 | **99.27** |
+| LibreSpeed (Go) · Firefox | 42.83 | 39.67 | 37.71 | 45.79 | 64.17 | **45.18** |
+| LibreSpeed (PHP) · Firefox | 42.79 | 40.06 | 41.03 | 46.65 | 63.32 | **46.08** |
+| LibreSpeed (Rust) · Firefox | 43.05 | 40.07 | 38.87 | 45.88 | 63.79 | **45.56** |
+| OpenSpeedTest · Firefox | 55.36 | 54.54 | 50.94 | 61.17 | 84.39 | **60.25** |
+| Graphite Meter Terminal | 0.26 | 0.26 | 0.30 | 0.33 | 0.38 | **0.30** |
+| LibreSpeed CLI | 10.13 | 7.52 | 8.02 | 9.15 | 12.79 | **9.35** |
+| iperf3 (reference) | 2.85 | 2.68 | 2.32 | 2.38 | 3.21 | **2.67** |
+
+**Client CPU without a speed limit (s/GB)**
+
+| Tool or client | Xeon 6975P-C (3) | Xeon 8573C (3) | EPYC 9V45 (2) | EPYC 9V74 (5) | EPYC 7763 (1) | Corrected |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 0.79 | 1.28 | 1.03 | 1.41 | 2.24 | **1.27** |
+| LibreSpeed (Go) · Chrome | 1.03 | 1.50 | 1.31 | 1.78 | 2.38 | **1.54** |
+| LibreSpeed (PHP) · Chrome | 1.04 | 1.52 | 1.32 | 1.79 | 2.38 | **1.55** |
+| LibreSpeed (Rust) · Chrome | 1.04 | 1.54 | 1.30 | 1.78 | 2.41 | **1.55** |
+| OpenSpeedTest · Chrome | 1.04 | 1.55 | 1.36 | 1.79 | 2.56 | **1.59** |
+| Graphite Meter · Firefox | 1.26 | 2.27 | 1.99 | 2.61 | 3.66 | **2.22** |
+| LibreSpeed (Go) · Firefox | 2.41 | 3.58 | 3.12 | 4.15 | 5.20 | **3.57** |
+| LibreSpeed (PHP) · Firefox | 2.52 | 3.60 | 3.24 | 4.19 | 5.36 | **3.66** |
+| LibreSpeed (Rust) · Firefox | 2.50 | 3.55 | 3.09 | 4.21 | 5.42 | **3.62** |
+| OpenSpeedTest · Firefox | 2.12 | 3.12 | 2.71 | 3.68 | 4.80 | **3.16** |
+| Graphite Meter Terminal | 0.03 | 0.03 | 0.02 | 0.03 | 0.04 | **0.03** |
+| LibreSpeed CLI | 0.24 | 0.29 | 0.28 | 0.39 | 0.51 | **0.33** |
+| iperf3 (reference) | 0.12 | 0.18 | 0.13 | 0.20 | 0.21 | **0.16** |
+
 
 ## Pooled pass tables
 

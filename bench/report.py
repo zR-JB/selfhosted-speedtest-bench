@@ -1,7 +1,6 @@
 import gzip
 import hashlib
 import json
-import math
 import os
 import re
 import subprocess
@@ -15,16 +14,16 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import charts
-charts.configure_matplotlib()
+import history
 
 NO_LOADED_LATENCY = "graphite-meter-no-loaded-latency"
 TERMINAL_NO_LOADED_LATENCY = "graphite-meter-client-no-loaded-latency"
 TOOLS = {
-    "graphite-meter": "Graphite Meter Browser",
+    "graphite-meter": "Graphite Meter",
     NO_LOADED_LATENCY: "Graphite Meter without loaded latency",
-    "librespeed": "LibreSpeed",
-    "librespeed-go": "LibreSpeed Go backend",
-    "librespeed-rust": "LibreSpeed Rust backend",
+    "librespeed-go": "LibreSpeed (Go)",
+    "librespeed": "LibreSpeed (PHP)",
+    "librespeed-rust": "LibreSpeed (Rust)",
     "openspeedtest": "OpenSpeedTest",
     "graphite-meter-client": "Graphite Meter Terminal",
     TERMINAL_NO_LOADED_LATENCY: "Graphite Meter Terminal without loaded latency",
@@ -35,7 +34,8 @@ TERMINAL = ("graphite-meter-client", TERMINAL_NO_LOADED_LATENCY, "librespeed-cli
 PLAIN = "accuracy-1000"
 FAST = "accuracy-10000"
 LOSS = "loss-100"
-LONG = "long-300"
+LIGHT_LOSS = "loss-1000"
+SLOW = "accuracy-100"
 PROXY = "proxy-1000"
 FIFO = "bufferbloat-300-30"
 UNCAPPED = "unshaped"
@@ -147,12 +147,20 @@ report = Path(f"results/{date}-ci-run-{run}")
 repo = "https://github.com/zR-JB/selfhosted-speedtest-bench"
 run_url = f"{repo}/actions/runs/{run}"
 report.mkdir(exist_ok=True)
+if not args.from_archive:
+    (report / "provenance.json").write_text(json.dumps(provenance, separators=(",", ":"), ensure_ascii=False) + "\n")
+    (report / "measurements.json.gz").write_bytes(gzip.compress(archive, compresslevel=9, mtime=0))
+    (report / "server-cpu.md").write_text(
+        f"# Server CPU by phase, {report_date}\n\n[Full benchmark report and tested versions](README.md)\n\n"
+        "These tables pool retained passes. The overview gives each VM equal weight.\n\n" + phases.split("\n\n", 1)[1]
+    )
+published = history.load_runs("results")
+position = [entry["id"] for entry in published].index(int(run))
+this = published[position]
 measurements = json.loads(archive)
 runs, noisy = measurements["runs"], measurements["noisy"]
 completed = [row for row in runs if row["reported"]["outcome"] == "complete"]
-groups = defaultdict(list)
-for row in completed:
-    groups[row["scenario"], (row["tool"], row.get("browser"))].append(row)
+groups = this["cells"]
 baseline = {(row["scenario"], row["job"], row["rep"]): row for row in completed if row["tool"] == "iperf3"}
 measured = [row for row in completed if row["scenario"] in (PLAIN, FAST, LOSS, FIFO, UNCAPPED)]
 if not measured:
@@ -171,16 +179,15 @@ def paired(row, field):
 
 
 def by_vm(scenario, client, metric):
-    per_job = defaultdict(list)
-    for row in groups[scenario, client]:
-        value = metric(row)
-        if value is not None and math.isfinite(value):
-            per_job[row["job"]].append(value)
-    return {job: median(values) for job, values in per_job.items()}
+    return history.by_vm(this, scenario, client, metric)
 
 
 def measure(scenario, client, metric):
     return list(by_vm(scenario, client, metric).values())
+
+
+def corrected(scenario, client, metric):
+    return history.standardised(published, scenario, client, metric)[position]
 
 
 def spread(values):
@@ -207,7 +214,7 @@ def rate(field, divisor=1):
 
 def phase_cpu(direction):
     def per_gb(row):
-        phase = row["serverPhases"][direction]
+        phase = row.get("serverPhases", {}).get(direction, {})
         return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") else None
     return per_gb
 
@@ -226,12 +233,6 @@ def peak_memory(row):
 
 def total_server_cpu(row):
     return row.get("serverCpuSeconds")
-
-
-def browser_cpu(row):
-    cpu = row["reported"].get("browserCpuSeconds")
-    link = sum(row["linkBytes"].values())
-    return cpu * 1e9 / link if cpu is not None and link else None
 
 
 def client_cpu(row):
@@ -292,24 +293,9 @@ def rate_pair(scenario, client, divisor, digits):
     return " / ".join(latest_value(scenario, client, rate(field, divisor), digits) for field in (DOWNLOAD, UPLOAD))
 
 
-def figure(filename, description):
-    asset = f"{report}/{filename}.png"
-    return f"[![{description}]({asset})]({asset})"
-
-
-def picture_figure(stem, description, base=None):
-    prefix = f"{base or report}/{stem}"
-    return (
-        "<picture>\n"
-        f'  <source media="(prefers-color-scheme: dark)" srcset="{prefix}-dark.png">\n'
-        f'  <img src="{prefix}-light.png" alt="{description}" width="100%">\n'
-        "</picture>"
-    )
-
-
-def companion(filename, description, *, open_by_default=False):
-    tag = "<details open>" if open_by_default else "<details>"
-    return f"{tag}\n<summary>{description}</summary>\n\n{figure(filename, description)}\n\n</details>"
+def picture(stem, alt):
+    return (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="{stem}-dark.png">\n'
+            f'  <img src="{stem}-light.png" alt="{alt}" width="700">\n</picture>')
 
 
 def case_link(scenario):
@@ -340,7 +326,7 @@ def results_range(scenario, clients, metric, digits=1, signed=False):
         return "—"
     low, high = (number(value, digits, signed) for value in (min(values), max(values)))
     if signed:
-        return f"{low}% to {high}%" if low != high else f"{low}%"
+        return f"{low} to {high} %" if low != high else f"{low} %"
     return low if low == high else f"{low}–{high}"
 
 
@@ -354,91 +340,15 @@ def leaders(values, digits, preference):
     return {client for client, value in scores.items() if value == best}
 
 
-def show_version(client):
-    tool, _ = client
-    if client == REFERENCE:
-        return "iperf3" if reference_version == "Unrecorded" else f"iperf3 {reference_version}"
-    version = releases[tool]["version"]
-    if tool == NO_LOADED_LATENCY:
-        return f"Graphite Meter {version}\nwithout loaded latency"
-    if tool == TERMINAL_NO_LOADED_LATENCY:
-        return f"Graphite Meter Terminal {version}\nwithout loaded latency"
-    return f"{TOOLS[tool]} {version}"
-
-
-chrome_group = (f"Chrome {pins['browsers']['chrome']['version']}", CHROME)
-firefox_group = (f"Firefox {pins['browsers']['firefox']['version']}", FIREFOX)
-native_group = ("Native terminal", NATIVE)
-reference_group = ("TCP reference", [REFERENCE])
-client_groups = [chrome_group, firefox_group, native_group]
-vm_count = len(jobs)
-
 resource_metrics = [
     ("Server CPU during download at 1 Gbit/s", "download-cpu", "CPU seconds per GB (lower is better)", phase_cpu("down"), 3, DOWNLOAD),
     ("Server CPU during upload at 1 Gbit/s", "upload-cpu", "CPU seconds per GB (lower is better)", phase_cpu("up"), 3, UPLOAD),
     ("Peak server memory at 1 Gbit/s", "peak-memory", "Peak container memory (MB, lower is better)", peak_memory, 1, None),
 ]
 
-charts.render_throughput_chart(
-    report / "chart-throughput",
-    report_date=report_date,
-    vm_count=vm_count,
-    measure=measure,
-    rate=rate,
-)
-charts.render_accuracy_chart(
-    report / "chart-accuracy",
-    report_date=report_date,
-    vm_count=vm_count,
-    measure=measure,
-    paired=paired,
-    rate=rate,
-    shaper_upload=lambda row: row["queues"]["up"].get("medianOwnLinkMbit"),
-    server_rx=server_rx,
-    fifo_latency=fifo_latency,
-    loaded_delta=loaded_delta,
-    above_reference=above_reference,
-)
-charts.render_resources_chart(
-    report / "chart-resources",
-    report_date=report_date,
-    vm_count=vm_count,
-    groups=groups,
-    measure=measure,
-    phase_cpu=phase_cpu,
-    peak_memory=peak_memory,
-    client_cpu=client_cpu,
-    rate=rate,
-)
-charts.render_transports_chart(
-    report / "chart-transports",
-    report_date=report_date,
-    vm_count=vm_count,
-    measure=measure,
-    rate=rate,
-)
-charts.render_hardware_chart(
-    report / "chart-hardware",
-    report_date=report_date,
-    vm_count=vm_count,
-    by_vm=by_vm,
-    paired_vms=paired_vms,
-    rate=rate,
-    jobs=jobs,
-)
-charts.render_paths_chart(
-    report / "chart-paths",
-    report_date=report_date,
-    vm_count=vm_count,
-    measure=measure,
-    rate=rate,
-    idle_delta=idle_delta,
-)
-
-
 def group_leaders(values, digits, preference):
     return set().union(*(leaders({client: values[client] for client in group if values.get(client) is not None},
-                                 digits, preference) for _, group in client_groups))
+                                 digits, preference) for group in (CHROME, FIREFOX, NATIVE)))
 
 
 def ranked_values(clients, scenario, metric, digits, preference):
@@ -453,17 +363,10 @@ def ranked_rates(clients, scenario, divisor, digits):
     return {client: f"{down[client]} / {up[client]}" for client in clients}
 
 
-tested_versions = [[TOOLS[tool], releases[tool]["version"]] for tool in TOOLS if tool in releases]
-version_rows = list(tested_versions)
-browser_versions = " · ".join(f"{browser.capitalize()} {pin['version']}" for browser, pin in pins["browsers"].items())
+version_rows = [[TOOLS[tool], releases[tool]["version"]] for tool in TOOLS if tool in releases]
 version_rows += [[browser.capitalize(), pin["version"]] for browser, pin in pins["browsers"].items()]
 version_rows.append([TOOLS[REFERENCE[0]], reference_version])
-bench_links = (f"[Full report and tested versions]({report}) · [Benchmark source]({repo}/tree/{source}) · "
-               f"[Workflow run and raw artifacts]({run_url})")
-if previous:
-    bench_links += f" · [Previous report]({previous})"
 tool_versions = table(["Tested release", "Version"], version_rows)
-tested_tools = " · ".join(f"{name} {version}" for name, version in tested_versions)
 shape_rates = [ranked_rates(CLIENTS, scenario, divisor, digits)
                for scenario, divisor, digits in ((PLAIN, 1, 1), (FAST, 1000, 2), (LOSS, 1, 1))]
 shape_rows = [[client_name(client), *(rates[client] for rates in shape_rates)] for client in CLIENTS]
@@ -574,13 +477,9 @@ def upload_check(scenario, clients):
     return table([*headers, "Above iperf3"], [upload_row(scenario, client) for client in clients])
 
 
-ost = [("openspeedtest", browser) for browser in ("chrome", "firefox")]
 receiver_cases = [(PLAIN, "1 Gbit/s path"), (FIFO, "30 Mbit/s upload, deep FIFO")]
 receiver_available = {scenario: any(server_rx(row) is not None for row in completed if row["scenario"] == scenario)
                       for scenario, _ in receiver_cases}
-receiver_check = "\n\n".join([
-    f"**{title}**\n\n{upload_check(scenario, [*ost, REFERENCE])}" for scenario, title in receiver_cases
-])
 receiver_method = """All rates are in Mbit/s. The shaper reports the median over busy intervals, includes protocol
 overhead and can show rates above the configured limit even for iperf3. “Above iperf3” counts passes
 where the tool reported a higher rate than the same-VM, same-pass iperf3 receiver. Each VM runs
@@ -606,13 +505,9 @@ if cpu_skips:
     hosts = ", ".join(str(count) for count in sorted({job["host"]["cpus"] for job in jobs}))
     runner_scope = (f"The {speeds} Gbit/s shaped scenarios are skipped on these {hosts}-vCPU runners. "
                     f"They require {ceilings}+ CPUs.")
-vm_method = """We take each VM’s median over its retained passes, then summarize across VMs. A VM contributes once,
-with up to two passes. Large marks show medians across VMs. Lines span the middle 50%, and small
-marks show VM values where plotted. The spreads describe these runners. Sample sizes and exact
-values are in the linked tables."""
-scope = """Tools keep their own test durations and connection settings. Default Graphite Meter runs include loaded latency.
-Its without-loaded-latency profiles omit the idle stage and loaded probes. The benchmark disables LibreSpeed
-and OpenSpeedTest’s throughput compensation. [Deployment settings](#what-runs)"""
+vm_method = """Each machine counts once, with the median of up to two passes. The tables show plain medians across this run's
+machines, so speeds above 1 Gbit/s and CPU figures shift with the CPUs a run was given. Use
+[Figures by runner CPU](#figures-by-runner-cpu) to compare runs."""
 latency_method = """The idle baseline is the minimum of ten ICMP pings before each scenario pass. Browser and terminal
 probes can include additional protocol and processing time. On the FIFO path, the loaded estimate adds the
 same run’s median queue delay to that baseline. The app and queue sampler use distinct timing windows. Fair queuing can put
@@ -635,60 +530,19 @@ resource_method = (
     )
 )
 
-
-def duration_pair(scenario, client):
-    down = latest_value(scenario, client, phase_seconds("down"), 1)
-    up = latest_value(scenario, client, phase_seconds("up"), 1)
-    return f"{down} / {up} s" if down != "—" and up != "—" else None
-
-
 gm_browser = ("graphite-meter", "chrome")
-gm_firefox = ("graphite-meter", "firefox")
-ls_browser = ("librespeed", "chrome")
 gm_terminal = ("graphite-meter-client", None)
 ls_terminal = ("librespeed-cli", None)
-duration_parts = []
-if (gm_chr_t := duration_pair(PLAIN, gm_browser)) and (gm_ff_t := duration_pair(PLAIN, gm_firefox)):
-    duration_parts.append(f"Graphite Meter Browser **{gm_chr_t}** (Chrome) and **{gm_ff_t}** (Firefox)")
-elif gm_chr_t:
-    duration_parts.append(f"Graphite Meter Browser **{gm_chr_t}** (Chrome)")
-for label, client in (
-    ("LibreSpeed (Chrome)", ls_browser),
-    ("OpenSpeedTest (Chrome)", ost[0]),
-    ("Graphite Meter Terminal", gm_terminal),
-    ("LibreSpeed CLI", ls_terminal),
-    ("iperf3", REFERENCE),
-):
-    if pair := duration_pair(PLAIN, client):
-        duration_parts.append(f"{label} **{pair}**")
-if duration_parts:
-    listed = ", ".join(duration_parts[:-1]) + f", and {duration_parts[-1]}" if len(duration_parts) > 1 else duration_parts[0]
-    resource_method += (
-        "\n\n**Run durations & early stopping (1 Gbit/s medians, down / up):** "
-        "Each tool runs with its own default duration. Graphite Meter Browser and LibreSpeed stop transfer stages early "
-        "once throughput stabilizes, while OpenSpeedTest and the native CLI clients run their full fixed windows; early "
-        "stopping lowers total server CPU and bytes moved per test, while `s/GB` normalizes CPU per gigabyte over each "
-        f"tool’s active transfer phase. Measured 1 Gbit/s phase durations in this run: {listed}."
-    )
-firefox_librespeed = [client for client in FIREFOX if client[0].startswith("librespeed")]
-firefox_upload = results_range(PLAIN, firefox_librespeed, lambda row: paired(row, UPLOAD), signed=True)
-chrome_upload = results_range(PLAIN, CHROME, lambda row: paired(row, UPLOAD), signed=True)
-browser_fast = results_range(FAST, CHROME, rate(UPLOAD, 1000), 2)
-firefox_fast = results_range(FAST, FIREFOX, rate(UPLOAD, 1000), 2)
-browser_fast_deltas = list(paired_vms(FAST, gm_browser, ost[0], rate(UPLOAD, 1000)).values())
+browser_fast_deltas = list(paired_vms(FAST, gm_browser, ("openspeedtest", "chrome"), rate(UPLOAD, 1000)).values())
 browser_fast_comparison = ""
 if browser_fast_deltas:
     center, low, high = spread(browser_fast_deltas)
     above = sum(value > 0 for value in browser_fast_deltas)
     browser_fast_comparison = (
-        f"Graphite Meter Browser’s same-pass upload difference from OpenSpeedTest in Chrome was "
+        f"Graphite Meter’s same-pass upload difference from OpenSpeedTest in Chrome was "
         f"**{number(center, 2, True)} Gbit/s** (middle 50% {number(low, 2, True)} to {number(high, 2, True)}). "
-        f"Graphite Meter Browser reported more on **{above}/{len(browser_fast_deltas)} matched VMs**."
+        f"Graphite Meter reported more on **{above}/{len(browser_fast_deltas)} matched VMs**."
     )
-transport_upload = [latest_value(FAST, (tool, "chrome"), rate(UPLOAD, 1000), 2)
-                    for tool in ("graphite-meter", "graphite-meter-h2", "graphite-meter-h3", "graphite-meter-wt")]
-terminal_fast = [latest_value(FAST, client, rate(UPLOAD, 1000), 2) for client in (gm_terminal, ls_terminal)]
-terminal_rates = [rate_pair(UNCAPPED, client, 1000, 1) for client in (gm_terminal, ls_terminal, REFERENCE)]
 native_difference = paired_vms(UNCAPPED, gm_terminal, REFERENCE, rate(UPLOAD))
 native_comparison = ""
 if native_difference:
@@ -720,133 +574,6 @@ hardware_table = table(
     ["CPU and kernel", "VMs", *(client_name(client) for client in NATIVE), "iperf3", "GM above iperf3"],
     hardware_rows,
 )
-resource_notes = (
-    f"With Chrome, Graphite Meter Browser’s median peak memory was **{latest_value(PLAIN, gm_browser, peak_memory, 1)} MB**. "
-    f"The LibreSpeed deployments ranged from {results_range(PLAIN, [client for client in CHROME if client[0].startswith("librespeed")], peak_memory)} MB. "
-    f"OpenSpeedTest used **{latest_value(PLAIN, ost[0], phase_cpu('down'), 3)} CPU s/GB** on download and "
-    f"**{latest_value(PLAIN, ost[0], phase_cpu('up'), 3)} CPU s/GB** on upload."
-)
-total_cpu_notes = (
-    f"Over the full Chrome test the median total server CPU time was "
-    f"**{latest_value(PLAIN, ost[0], total_server_cpu, 2)} s** for OpenSpeedTest and "
-    f"**{latest_value(PLAIN, gm_browser, total_server_cpu, 2)} s** for Graphite Meter Browser. "
-    f"Total time reflects both the amount of data moved and the work per byte."
-)
-terminal_resource_notes = (
-    f"Graphite Meter Terminal used **{latest_value(PLAIN, gm_terminal, phase_cpu('up'), 3)} CPU s/GB** on upload "
-    f"at **{latest_value(PLAIN, gm_terminal, rate(UPLOAD))} Mbit/s**. "
-    f"LibreSpeed CLI used **{latest_value(PLAIN, ls_terminal, phase_cpu('up'), 3)} CPU s/GB** "
-    f"at **{latest_value(PLAIN, ls_terminal, rate(UPLOAD))} Mbit/s**."
-)
-terminal_uncapped_rx = latest_value(UNCAPPED, gm_terminal, lambda row: server_rx(row, 1000))
-if terminal_uncapped_rx != "—":
-    terminal_resource_notes += (
-        f" On the unshaped path, the server interface recorded **{terminal_uncapped_rx} Gbit/s** of inbound traffic "
-        f"during the Graphite Meter Terminal upload. Server CPU there was "
-        f"**{latest_value(UNCAPPED, gm_terminal, phase_cpu('up'), 3)} CPU s/GB** for Graphite Meter Terminal "
-        f"and **{latest_value(UNCAPPED, ls_terminal, phase_cpu('up'), 3)} CPU s/GB** for LibreSpeed CLI."
-    )
-fifo_checks = [above_reference(FIFO, client) for client in ost]
-fifo_gaps = [gap for client in ost for row in groups[FIFO, client]
-             if (gap := difference_in_minutes(row)) is not None]
-fifo_timing = (
-    f"Matched FIFO passes ran a median of {number(median(fifo_gaps))} minutes apart "
-    f"(maximum {number(max(fifo_gaps))}, n={len(fifo_gaps)})."
-    if fifo_gaps else ""
-)
-fifo_notes = ""
-if all(fifo_checks):
-    fifo_notes = (f"On the 30 Mbit/s FIFO path, OpenSpeedTest’s reported upload exceeded the matched iperf3 receiver rate in "
-                  f"**{fifo_checks[0][0]}/{fifo_checks[0][1]} Chrome** and "
-                  f"**{fifo_checks[1][0]}/{fifo_checks[1][1]} Firefox** passes. {fifo_timing}")
-
-# Neutral, dynamically derived summary bullets scoped strictly to the plotted default rosters
-default_chrome = [c for c in CHROME if c[0] != NO_LOADED_LATENCY]
-default_firefox = [c for c in FIREFOX if c[0] != NO_LOADED_LATENCY]
-default_native = [c for c in NATIVE if c[0] != TERMINAL_NO_LOADED_LATENCY]
-def _best_client(scenario, roster, metric, mode="max"):
-    scored = [(c, v) for c in roster if (v := point(measure(scenario, c, metric))) is not None]
-    if not scored:
-        return None, None
-    return max(scored, key=lambda kv: kv[1]) if mode == "max" else min(scored, key=lambda kv: kv[1])
-
-chr_10g_dl = results_range(FAST, default_chrome, rate(DOWNLOAD, 1000), 2)
-chr_10g_ul = results_range(FAST, default_chrome, rate(UPLOAD, 1000), 2)
-ff_10g_ul = results_range(FAST, default_firefox, rate(UPLOAD, 1000), 2)
-loss_chr_dn_top, loss_chr_dn_val = _best_client(LOSS, default_chrome, rate(DOWNLOAD), "max")
-loss_chr_ul_top, loss_chr_ul_val = _best_client(LOSS, default_chrome, rate(UPLOAD), "max")
-long_chr_top, _ = _best_client(LONG, default_chrome, rate(UPLOAD), "max")
-cpu_dn_top, cpu_dn_val = _best_client(PLAIN, default_chrome, phase_cpu("down"), "min")
-cpu_up_top, cpu_up_val = _best_client(PLAIN, default_chrome, phase_cpu("up"), "min")
-nat_cpu_top, nat_cpu_val = _best_client(PLAIN, default_native, phase_cpu("up"), "min")
-ram_chr_top, ram_chr_val = _best_client(PLAIN, default_chrome, peak_memory, "min")
-ram_chr_others = results_range(PLAIN, [c for c in default_chrome if c != ram_chr_top], peak_memory, 1)
-proxy_chrome = [c for c in default_chrome if measure(PROXY, c, peak_memory)]
-ram_proxy_top, ram_proxy_val = _best_client(PROXY, proxy_chrome, peak_memory, "min")
-ram_proxy_others = results_range(PROXY, [c for c in proxy_chrome if c != ram_proxy_top], peak_memory, 0)
-
-if loss_chr_dn_top and loss_chr_ul_top:
-    if loss_chr_dn_top == loss_chr_ul_top:
-        loss_phrase = (
-            f"On 1% packet loss (Chrome), {client_name(loss_chr_dn_top)} leads both directions "
-            f"at **{number(loss_chr_dn_val, 1)} / {number(loss_chr_ul_val, 1)} Mbit/s**"
-        )
-    else:
-        loss_phrase = (
-            f"On 1% packet loss (Chrome), {client_name(loss_chr_dn_top)} leads download "
-            f"(**{number(loss_chr_dn_val, 1)} Mbit/s**) and {client_name(loss_chr_ul_top)} leads upload "
-            f"(**{number(loss_chr_ul_val, 1)} Mbit/s**)"
-        )
-else:
-    loss_phrase = ""
-long_phrase = (
-    f"; on 160 ms RTT Chrome upload, {client_name(long_chr_top)} leads at **{latest_value(LONG, long_chr_top, rate(UPLOAD), 1)} Mbit/s**"
-    if long_chr_top else ""
-)
-if cpu_dn_top and cpu_up_top:
-    if cpu_dn_top == cpu_up_top:
-        cpu_chr_phrase = (
-            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU on both download "
-            f"(**{number(cpu_dn_val, 3)} s/GB**) and upload (**{number(cpu_up_val, 3)} s/GB**)"
-        )
-    else:
-        cpu_chr_phrase = (
-            f"{client_name(cpu_dn_top)} uses the lowest Chrome server CPU on download "
-            f"(**{number(cpu_dn_val, 3)} s/GB**) and {client_name(cpu_up_top)} on upload (**{number(cpu_up_val, 3)} s/GB**)"
-        )
-else:
-    cpu_chr_phrase = ""
-cpu_nat_phrase = (
-    f"; among native clients, {client_name(nat_cpu_top)} uses the lowest upload CPU "
-    f"(**{number(nat_cpu_val, 3)} s/GB** at {latest_value(PLAIN, nat_cpu_top, rate(UPLOAD), 0)} Mbit/s)"
-    if nat_cpu_top else ""
-)
-if ram_chr_top:
-    proxy_clause = ""
-    if ram_proxy_top:
-        if ram_proxy_top == ram_chr_top:
-            proxy_clause = (
-                f"; behind nginx, **{number(ram_proxy_val, 1)} MB** (server + nginx peaks) vs {ram_proxy_others} MB"
-            )
-        else:
-            proxy_clause = (
-                f"; behind nginx, {client_name(ram_proxy_top)} uses the lowest combined server + nginx peak "
-                f"at **{number(ram_proxy_val, 1)} MB** vs {ram_proxy_others} MB"
-            )
-    ram_bullet = (
-        f"- **Peak server RAM (1 Gbit/s):** {client_name(ram_chr_top)} uses the lowest direct Chrome peak "
-        f"(**{number(ram_chr_val, 1)} MB** vs {ram_chr_others} MB for peers{proxy_clause})."
-    )
-else:
-    ram_bullet = ""
-
-key_findings = "\n".join([
-    f"- **10 Gbit/s & hard links:** Chrome downloads reach **{chr_10g_dl} Gbit/s** (`9.56 Gbit/s` link), while uploads stop at **{chr_10g_ul} Gbit/s** (Chrome) and **{ff_10g_ul} Gbit/s** (Firefox) with wide VM-to-VM spread. {loss_phrase}{long_phrase}.",
-    f"- **Unshaped native upload:** {native_comparison}",
-    f"- **Server CPU (1 Gbit/s):** {cpu_chr_phrase}{cpu_nat_phrase}.",
-    *( [ram_bullet] if ram_bullet else [] ),
-])
-
 probes_comparison = ""
 if NO_LOADED_LATENCY in releases or TERMINAL_NO_LOADED_LATENCY in releases:
     probe_metrics = [
@@ -919,65 +646,217 @@ summary_heading = "\n\n".join([
     fifo_deltas,
 ])
 
+DEFAULTS = {tool: TOOLS[tool] for tool in ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest")
+            if tool in pins["tools"]}
+WITH_REFERENCE = DEFAULTS | {"iperf3": "iperf3 (reference)"}
+COMMAND_LINE = {"graphite-meter-client": "Graphite Meter", "librespeed-cli": "LibreSpeed", "iperf3": "iperf3 (reference)"}
+CORRECTED = "Corrected for CPU mix."
+RATE, WORK = "Gbit/s, higher is faster.", "CPU seconds per GB, lower is better."
+
+
+def both_ways(scenario, browser, metrics, digits, preference, place):
+    return [(name, scenario, browser, metric, digits, preference, f"{name.lower()} {place}")
+            for name, metric in zip(("Download", "Upload"), metrics, strict=True)]
+
+
+GBIT = [rate(field, 1000) for field in (DOWNLOAD, UPLOAD)]
+MBIT = [rate(field) for field in (DOWNLOAD, UPLOAD)]
+SERVER_CPU = [phase_cpu(direction) for direction in ("down", "up")]
+# stem: title, conditions, rows, unit, columns (heading, scenario, browser, metric, digits, best, name in prose)
+CHARTS = {
+    "speed-chrome": ("How fast a connection can each test measure in Chrome?", f"No speed limit on the line. {RATE} {CORRECTED}",
+                     DEFAULTS, "Gbit/s", both_ways(UNCAPPED, "chrome", GBIT, 1, "highest", "without a speed limit in Chrome")),
+    "speed-firefox": ("How fast a connection can each test measure in Firefox?", f"No speed limit on the line. {RATE} {CORRECTED}",
+                      DEFAULTS, "Gbit/s", both_ways(UNCAPPED, "firefox", GBIT, 1, "highest", "without a speed limit in Firefox")),
+    "speed-command-line": ("How fast are the command-line clients?", f"No speed limit on the line, no browser. {RATE} {CORRECTED}",
+                           COMMAND_LINE, "Gbit/s", both_ways(UNCAPPED, None, GBIT, 0, "highest", "on the command line")),
+    "speed-10-gigabit": ("How much of a 10 Gbit/s line do they reach in Chrome?",
+                         f"The line carries 9.56 Gbit/s of payload. {RATE} {CORRECTED}",
+                         WITH_REFERENCE, "Gbit/s", both_ways(FAST, "chrome", GBIT, 1, "highest", "on a 10 Gbit/s line")),
+    "accuracy": ("How far is the upload result from the real speed?",
+                 "1 Gbit/s line. Difference from iperf3 on the same machine, closer to 0 is better.",
+                 DEFAULTS, "%", [(f"In {browser.capitalize()}", PLAIN, browser, lambda row: paired(row, UPLOAD), 1, "closest",
+                                  f"upload accuracy in {browser.capitalize()}") for browser in ("chrome", "firefox")]),
+    "loss-light": ("What do they report when 0.1 % of packets get lost?",
+                   "1 Gbit/s line, 40 ms ping, Chrome. Mbit/s. Test lengths differ, see the table below.",
+                   WITH_REFERENCE, "Mbit/s", both_ways(LIGHT_LOSS, "chrome", MBIT, 0, "highest", "at 0.1 % packet loss")),
+    "loss-heavy": ("What do they report when 1 % of packets get lost?",
+                   "100 Mbit/s line, 40 ms ping, Chrome. Mbit/s. Test lengths differ, see the table below.",
+                   WITH_REFERENCE, "Mbit/s", both_ways(LOSS, "chrome", MBIT, 1, "highest", "at 1 % packet loss")),
+    "server-cpu": ("How much work does the server have to do?", f"1 Gbit/s line, Chrome. {WORK} {CORRECTED}",
+                   WITH_REFERENCE, "s/GB", both_ways(PLAIN, "chrome", SERVER_CPU, 2, "lowest", "server CPU")),
+    "server-cpu-nginx": ("How much work is it behind an nginx reverse proxy?",
+                         f"Server and nginx together, 1 Gbit/s line, Chrome. {WORK} {CORRECTED}",
+                         DEFAULTS, "s/GB", both_ways(PROXY, "chrome", SERVER_CPU, 2, "lowest", "server CPU behind nginx")),
+    "server-memory": ("How much memory does the server need?", "Highest use during a test, Chrome. MB, lower is better.",
+                      WITH_REFERENCE, "MB", [(f"{line} line", scenario, "chrome", peak_memory, 1, "lowest", f"server memory on a {line} line")
+                                             for line, scenario in (("100 Mbit/s", SLOW), ("1 Gbit/s", PLAIN))]),
+    "browser-cpu": ("How hard does each test make Chrome work?",
+                    f"{WORK} {CORRECTED} Each column has its own scale.",
+                    DEFAULTS, "s/GB", [(heading, scenario, "chrome", client_cpu, digits, "lowest", f"browser CPU {place}")
+                                       for heading, scenario, digits, place in (
+                                           ("100 Mbit/s line", SLOW, 1, "on a 100 Mbit/s line"),
+                                           ("No speed limit", UNCAPPED, 2, "without a speed limit"))]),
+}
+
+
+def chart_value(client, scenario, metric, note):
+    if CORRECTED in note:
+        return corrected(scenario, client, metric)
+    return point(measure(scenario, client, metric))
+
+
+drawn, results = {}, {}
+for stem, (title, note, names, unit, columns) in CHARTS.items():
+    plotted = []
+    for heading, scenario, browser, metric, digits, preference, phrase in columns:
+        values = {tool: value for tool in names
+                  if (value := chart_value((tool, browser if tool in pins["tools"] else None), scenario, metric, note)) is not None}
+        best = {tool for tool in leaders({tool: value for tool, value in values.items() if tool != "iperf3"}, digits, preference)}
+        labels = {tool: number(value, digits, signed=unit == "%") + (" %" if unit == "%" else "") for tool, value in values.items()}
+        plotted.append((heading, values, labels, best))
+        results[stem, heading] = (values, labels, best, preference, unit, phrase, names)
+    present = {tool: name for tool, name in names.items() if any(tool in column[1] for column in plotted)}
+    if not DEFAULTS.keys() & present.keys() and stem != "speed-command-line":
+        continue
+    charts.bars(report / f"chart-{stem}", title, note, present, plotted, shared_scale="own scale" not in note)
+    details = "; ".join(f"{name} {' / '.join(column[2].get(tool, '—') for column in plotted)}" for tool, name in present.items())
+    drawn[stem] = f"{title} {' / '.join(column[0] for column in plotted)}, {unit}: {details}."
+
+
+def shown(stem, base=report):
+    return picture(f"{base}/chart-{stem}", drawn[stem]) if stem in drawn else ""
+
+
+def standing(stem, heading):
+    values, labels, best, preference, unit, _, names = results[stem, heading]
+    rest = {tool: value for tool, value in values.items() if tool not in best and tool != "iperf3"}
+    second = leaders(rest, 2, preference)
+    unit = "" if unit == "%" else f" {unit}"
+    text = f"{' and '.join(names[tool] for tool in names if tool in best)} **{labels[min(best)]}{unit}**"
+    return text + (f", then {' and '.join(names[tool] for tool in names if tool in second)} {labels[min(second)]}" if second else "")
+
+
+def lags():
+    for (stem, _), (values, labels, best, _, unit, phrase, names) in results.items():
+        own = next((tool for tool in ("graphite-meter", "graphite-meter-client") if tool in values), None)
+        if own and own not in best:
+            unit = "" if unit == "%" else f" {unit}"
+            yield (f"{phrase}: {labels[own]}{unit}, "
+                   f"{' and '.join(names[tool] for tool in names if tool in best)} {labels[min(best)]}")
+
+
+behind = "".join(f"\n  - {lag}" for lag in lags()) or " no case below."
+answers = f"""- **Fastest, no speed limit, Chrome:** download {standing("speed-chrome", "Download")}; upload {standing("speed-chrome", "Upload")}.
+- **Closest to the real speed, 1 Gbit/s upload, Chrome:** {standing("accuracy", "In Chrome")}.
+- **Least server CPU per GB, 1 Gbit/s:** download {standing("server-cpu", "Download")}; upload {standing("server-cpu", "Upload")}.
+- **Least server memory, 1 Gbit/s:** {standing("server-memory", "1 Gbit/s line")}.
+- **Where Graphite Meter is not first:**{behind}"""
+
+counts = defaultdict(int)
+for cpu in this["cpus"].values():
+    counts[history.CPU_MODELS.get(cpu, "another model")] += 1
+machine_mix = ", ".join(f"{count} × {cpu}" for cpu, count in sorted(counts.items(), key=lambda item: -item[1]))
+correction = """GitHub hands out runners with different CPUs at random, and the fastest model moves roughly two to four times as
+much data through a browser as the slowest. Figures that depend on the CPU are therefore given for the same machine mix in every
+run: the median for each of the five common CPU models, then their geometric mean, each model counting equally. Every tool runs
+on every machine and gets the same treatment."""
+duration_table = table(
+    ["Seconds, download / upload", "1 Gbit/s line", "0.1 % loss", "1 % loss"],
+    [[name, *(" / ".join(latest_value(scenario, (tool, "chrome" if tool in pins["tools"] else None), phase_seconds(direction))
+                         for direction in ("down", "up")) for scenario in (PLAIN, LIGHT_LOSS, LOSS))]
+     for tool, name in WITH_REFERENCE.items()],
+)
+
+
+def by_cpu_table(title, scenario, metric, digits):
+    present = [cpu for cpu in history.CPU_MODELS if cpu in this["cpus"].values()]
+    rows = []
+    for client in [*((tool, browser) for browser in ("chrome", "firefox") for tool in DEFAULTS), gm_terminal, ls_terminal, REFERENCE]:
+        cells = history.by_cpu(this, scenario, client, metric)
+        if cells:
+            rows.append([client_name(client), *(number(cells.get(cpu), digits) for cpu in present),
+                         f"**{number(corrected(scenario, client, metric), digits)}**"])
+    header = ["Tool or client", *(f"{history.CPU_MODELS[cpu]} ({list(this['cpus'].values()).count(cpu)})" for cpu in present), "Corrected"]
+    return f"**{title}**\n\n{table(header, rows)}"
+
+
+cpu_tables = "\n\n".join(by_cpu_table(*case) for case in (
+    ("Download without a speed limit (Gbit/s)", UNCAPPED, GBIT[0], 1),
+    ("Upload without a speed limit (Gbit/s)", UNCAPPED, GBIT[1], 1),
+    ("Download on a 10 Gbit/s line (Gbit/s)", FAST, GBIT[0], 2),
+    ("Upload on a 10 Gbit/s line (Gbit/s)", FAST, GBIT[1], 2),
+    ("Server CPU, download on a 1 Gbit/s line (s/GB)", PLAIN, SERVER_CPU[0], 3),
+    ("Server CPU, upload on a 1 Gbit/s line (s/GB)", PLAIN, SERVER_CPU[1], 3),
+    ("Client CPU on a 100 Mbit/s line (s/GB)", SLOW, client_cpu, 2),
+    ("Client CPU without a speed limit (s/GB)", UNCAPPED, client_cpu, 2),
+))
+download_error = " and ".join(
+    f"{results_range(PLAIN, [(tool, browser) for tool in DEFAULTS], lambda row: paired(row, DOWNLOAD), signed=True)} in {browser.capitalize()}"
+    for browser in ("chrome", "firefox"))
+queue_error = ", ".join(f"{name} {latest_value(FIFO, (tool, 'chrome'), lambda row: paired(row, UPLOAD), signed=True)} %"
+                        for tool, name in DEFAULTS.items())
+summary_heading += f"\n### Figures by runner CPU\n\n{correction}\n\nThe number of machines is in brackets. {machine_mix}.\n\n{cpu_tables}\n"
+
 overview = f"""## Latest GitHub runner results
 
-**{report_date}** · {bench_count} {runner_scope} Each chart plots the median across VMs after reducing each VM’s retained passes to its own median; whiskers and bands show the middle 50% (IQR) across VMs.
+**{report_date}**, medians over **{len(jobs)} runner machines**, tools in alphabetical order, best value in bold.
 
-{bench_links}
+{answers}
 
-{key_findings}
+### Speed
 
-### 1. High-speed throughput (10 Gbit/s & Unshaped)
+{shown("speed-chrome")}
 
-{picture_figure("chart-throughput", "10 Gbit/s shaped and unshaped throughput with VM IQR whiskers across all default native, Chrome, and Firefox clients and iperf3.")}
+{shown("speed-firefox")}
 
-10 Gbit/s shaped links use 2 ms RTT with offloads on (`9.56 Gbit/s` modeled TCP payload ceiling); unshaped runs remove rate limits on 4-vCPU runners (1 server / 2 client / 1 shaper).
-[Shaped summary]({report}/#shaped-throughput) · [10 Gbit/s spread]({report}/#10-gbits-upload-spread) · [Unshaped tables]({report}/#unshaped-throughput-and-client-cpu)
+{correction} This run had {machine_mix}. [Values for each CPU model]({report}/#figures-by-runner-cpu)
 
-### 2. Accuracy, hard links & latency
+{shown("speed-10-gigabit")}
 
-{picture_figure("chart-accuracy", "1 Gbit/s upload agreement vs same-pass iperf3, 1% loss and 160 ms high-BDP throughput, 30 Mbit/s FIFO upload counter dot plot, and paired Graphite Meter loaded RTT vs FIFO queue estimate.")}
+{shown("speed-command-line")}
 
-{fifo_notes}
-[1 Gbit/s agreement]({report}/#matched-1-gbits-agreement) · [Upload counter checks]({report}/#upload-counter-checks) · [Idle & FIFO latency]({report}/#idle-latency-against-icmp)
+There is no network card in this setup, so these speeds show what the software can handle, not what a real line delivers.
 
-### 3. Server & client resource efficiency
+### Accuracy
 
-{picture_figure("chart-resources", "Split 1 Gbit/s server download and upload CPU, unshaped total server CPU per GB, deployment-faceted peak server memory with achieved rates, and grouped client-side CPU efficiency.")}
+{shown("accuracy")}
 
-{resource_method}
-[Full resource tables]({report}/#server-resources-at-1-gbits) · [All server CPU phases]({report}/server-cpu.md) · [Without-loaded-latency delta]({report}/#graphite-meter-without-loaded-latency)
+Download results differ from iperf3 by {download_error}. On a 30 Mbit/s upload line with a long queue, the Chrome uploads differ
+by: {queue_error}. [All differences]({report}/#matched-1-gbits-agreement) · [Upload counter checks]({report}/#upload-counter-checks) · [Latency]({report}/#idle-latency-against-icmp)
 
-### 4. Protocol & transport scaling
+{shown("loss-light")}
 
-{picture_figure("chart-transports", "HTTP/1.1 vs HTTP/2 vs HTTP/3 vs WebTransport throughput in Chrome (10 Gbit/s) and native terminal clients (separate 10 Gbit/s and unshaped scales).")}
+{shown("loss-heavy")}
 
-[1 Gbit/s transports]({report}/{case_link(PLAIN)}) · [10 Gbit/s transports]({report}/{case_link(FAST)}) · [Reverse proxy]({report}/{case_link("proxy-1000")})
+**Test lengths differ.** Each tool keeps its own default length, and some stop early. A transfer starts fast and slows down
+once packets get lost, so on these lines a short test can read higher than a long one. iperf3 leaves out its first 2 seconds.
 
-### 5. Additional paths & idle latency
+{duration_table}
 
-{picture_figure("chart-paths", "1 Gbit/s 0.1% loss, 100 Mbit/s competing traffic, 1 Gbit/s behind nginx, and paired idle latency vs ICMP across 20, 40, and 160 ms paths.")}
+### Server load
 
-[0.1% loss]({report}/{case_link("loss-1000")}) · [Competing traffic]({report}/{case_link("compete-100")}) · [Behind nginx]({report}/{case_link("proxy-1000")}) · [Idle latency vs ICMP]({report}/#idle-latency-against-icmp)
+{shown("server-cpu")}
 
-### 6. Runner hardware & kernel split
+{shown("server-memory")}
 
-{picture_figure("chart-hardware", "Per-VM unshaped native upload grouped by GitHub runner CPU and cloud kernel, alongside paired per-VM Graphite Meter Terminal minus iperf3 differences.")}
+{shown("server-cpu-nginx")}
 
-{native_comparison} [Hardware breakdown]({report}/#unshaped-native-upload-by-runner-hardware) · [All pooled pass tables]({report}/#pooled-pass-tables)
+CPU time is divided by the data moved, so a longer test does not count as more work.
+[Exact values]({report}/#server-resources-at-1-gbits) · [CPU in every scenario]({report}/server-cpu.md)
+
+### Browser load
+
+{shown("browser-cpu")}
+
+### More detail
+
+[Full report and tested versions]({report}) has every table, including HTTP/2, HTTP/3 and WebTransport, long distances and competing traffic.
+**{len(completed):,} of {len(runs):,}** tests completed, {noisy:,} were dropped because the machine was busy. {runner_scope}
+
+[Benchmark source]({repo}/tree/{source}) · [Workflow run and raw artifacts]({run_url}){f" · [Previous report]({previous})" if previous else ""}
 
 """
-if not args.from_archive:
-    (report / "provenance.json").write_text(json.dumps(provenance, separators=(",", ":"), ensure_ascii=False) + "\n")
-    (report / "measurements.json.gz").write_bytes(gzip.compress(archive, compresslevel=9, mtime=0))
-    (report / "server-cpu.md").write_text(
-        f"# Server CPU by phase, {report_date}\n\n[Full benchmark report and tested versions](README.md)\n\n"
-        "These tables pool retained passes. The overview gives each VM equal weight.\n\n" + phases.split("\n\n", 1)[1]
-    )
-# Render historic trends AFTER writing provenance.json & measurements.json.gz so new campaigns appear immediately.
-history_entries = charts.render_historic_trends(Path("results"), Path("results/history-trends")) if not historical else []
-if history_entries:
-    charts.render_relative_trends(Path("results"), Path("results/history-relative"))
 scenario_labels = {
     "accuracy-100": "100 Mbit/s", PLAIN: "1 Gbit/s", FAST: "10 Gbit/s",
     "accuracy-25000": "25 Gbit/s", "accuracy-40000": "40 Gbit/s", FIFO: "Deep FIFO",
@@ -997,6 +876,7 @@ archive_links = "\n".join([
 ])
 if previous:
     archive_links += f" · [Previous report](../{Path(previous).name})"
+charts_block = "\n\n".join(shown(stem, ".") for stem in drawn)
 (report / "README.md").write_text(f"""# GitHub runner benchmark, {report_date}
 
 {bench_count}
@@ -1014,6 +894,10 @@ The renderer uses Python 3 with Matplotlib. When this is the latest run, the com
 the root README. Regenerating the detailed pass tables requires all 15 job artifacts, Node.js 22 or later,
 and the benchmark source revision in local Git history. Use
 `python3 bench/report.py {run} /path/to/artifacts --rerender` while they remain available.
+
+## Charts
+
+{charts_block}
 
 ## Tested versions
 
@@ -1038,36 +922,40 @@ Below-ceiling rates can reflect any constraint on the end-to-end transfer.
 <!-- pooled-pass-tables -->
 {summary}""")
 if not historical:
-    updated = original[:start] + overview + original[end:]
-    if history_entries:
-        first_d = datetime.fromisoformat(history_entries[0]["date"]).strftime("%d.%m.%Y")
-        last_d = datetime.fromisoformat(history_entries[-1]["date"]).strftime("%d.%m.%Y")
-        history_block = (
-            "<!-- historic-trends-start -->\n"
-            "## Historic trends\n\n"
-            f"Automatically updated after every full 15-job GitHub runner campaign (**{len(history_entries)} campaigns** "
-            f"from **{first_d}** to **{last_d}**). Each point is the campaign median of VM medians; vertical ticks show "
-            "the middle 50% (IQR) of VMs; dotted vertical lines mark Graphite Meter release transitions. A dashed line marks "
-            "where the testbed began to keep each hop's network work on its own cores: CPU before it includes emulator "
-            "work for every tool and is not comparable with CPU after it.\n\n"
-            + picture_figure("history-trends", "Throughput, accuracy and server resource trends across all published GitHub runner campaigns.", base="results")
-            + "\n\n### Paired relative trends (0% = same-VM reference)\n\n"
-            + "GitHub runner CPUs and kernels shift between campaigns (for example Azure EPYC vs AWS Granite Rapids), "
-            + "which moves raw numbers up and down even for tools that never updated. To cancel runner shifts while "
-            + "preserving the real performance gaps between tools, each tool is expressed as a **% difference against "
-            + "the panel's reference on that exact same VM** (`0%` = peer median on Chrome throughput, `iperf3` on "
-            + "native upload and server RAM, `OpenSpeedTest` on 1 Gbit/s server CPU). Unchanging peers stay flat at "
-            + "their true relative offsets while genuine software changes step cleanly across releases.\n\n"
-            + picture_figure("history-relative", "Same-VM paired relative % difference vs panel reference across all published GitHub runner campaigns.", base="results")
-            + "\n<!-- historic-trends-end -->"
-        )
-        if "<!-- historic-trends-start -->" in updated and "<!-- historic-trends-end -->" in updated:
-            h_start = updated.index("<!-- historic-trends-start -->")
-            h_end = updated.index("<!-- historic-trends-end -->") + len("<!-- historic-trends-end -->")
-            updated = updated[:h_start] + history_block + updated[h_end:]
-        else:
-            updated = updated.rstrip() + "\n\n" + history_block + "\n"
-    readme.write_text(updated)
+    changed_at = next((index for index, entry in enumerate(published) if entry["steered"]), len(published))
+    days = [entry["day"] for entry in published]
+    history_parts = []
+    for stem, title, note, scenario, metric, digits, unit in (
+        ("download", "Has the fastest measurable download changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[0], 1, "Gbit/s"),
+        ("upload", "Has the fastest measurable upload changed?", f"Chrome, no speed limit. {RATE} {CORRECTED}", UNCAPPED, GBIT[1], 1, "Gbit/s"),
+        ("server-cpu", "Has the server's work for an upload changed?", f"Chrome, 1 Gbit/s line. {WORK} {CORRECTED}", PLAIN, SERVER_CPU[1], 2, "s/GB"),
+        ("memory", "Has the server's memory use changed?", "Chrome, 1 Gbit/s line. Highest use during a test, MB, lower is better.", PLAIN, peak_memory, 1, "MB"),
+    ):
+        clients = {tool: (tool, "chrome") for tool in DEFAULTS}
+        series = {tool: history.standardised(published, scenario, client, metric) if CORRECTED in note
+                  else [point(list(history.by_vm(entry, scenario, client, metric).values())) for entry in published]
+                  for tool, client in clients.items()}
+        charts.lines(f"results/history-{stem}", title, note, DEFAULTS, series, days, changed_at=changed_at, digits=digits)
+        rows = [[f"{datetime.fromisoformat(entry['day']):%d.%m.%Y}", entry["version"],
+                 *(number(series[tool][index], digits) for tool in DEFAULTS)] for index, entry in enumerate(published)]
+        history_parts.append(
+            f"{picture(f'results/history-{stem}', f'{title} {unit}, values in the table below.')}\n\n<details><summary>Values, {unit}</summary>\n\n"
+            + table(["Run", "Graphite Meter version", *DEFAULTS.values()], rows) + "\n\n</details>")
+    history_block = f"""<!-- historic-trends-start -->
+## History
+
+**{len(published)} full runs** from {datetime.fromisoformat(days[0]):%d.%m.%Y} to {report_date}, one point each. The correction for the
+[mix of runner CPUs](#speed) applies to every run and tool. If a run had no machine with one of the five CPU models, that value is
+estimated from how the model compared with the others in the remaining runs.
+
+**The dashed line marks a change in how the bench measures, not in the tools.** Since 22.12.2026 the simulated network runs on its own
+CPU cores ([#31]({repo}/pull/31)). Before, part of its work, and of the servers' work, ran on the cores of the browser and slowed uploads.
+That held back the other tools' uploads the most, and their upload rates rose a lot on that day. Do not compare speed or CPU values across the line.
+
+{"\n\n".join(history_parts)}
+<!-- historic-trends-end -->"""
+    h_end = original.index("<!-- historic-trends-end -->") + len("<!-- historic-trends-end -->")
+    readme.write_text(original[:start] + overview + history_block + original[h_end:])
 if (output := os.environ.get("GITHUB_OUTPUT")) and not args.from_archive and not historical:
     with Path(output).open("a") as stream:
         print(f"report={report}", file=stream)
