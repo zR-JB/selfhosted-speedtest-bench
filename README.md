@@ -11,47 +11,46 @@ tools compared. The harness, adapters and raw measurements are public. Correctio
 
 ## Latest GitHub runner results
 
-**22.12.2026**, medians over **15 runner machines**, tools in alphabetical order, best value in bold.
+**24.12.2026**, medians over **15 runner machines**, tools in alphabetical order, best value in bold.
 
-- **Fastest, no speed limit, Chrome:** download Graphite Meter **18.7 Gbit/s**, then LibreSpeed (Rust) 12.1; upload OpenSpeedTest **8.0 Gbit/s**, then Graphite Meter 7.7.
-- **Closest to the real speed, 1 Gbit/s upload, Chrome:** Graphite Meter **+0.1 %**, then OpenSpeedTest -0.3 %.
-- **Least server CPU per GB, 1 Gbit/s:** download Graphite Meter **0.06 s/GB**, then OpenSpeedTest 0.10; upload Graphite Meter **0.06 s/GB**, then LibreSpeed (Rust) 2.64.
-- **Least server memory, 1 Gbit/s:** Graphite Meter **15.2 MB**, then LibreSpeed (Rust) 22.4.
+- **Fastest, no speed limit, Chrome:** download Graphite Meter **18.3 Gbit/s**, then LibreSpeed (PHP) 11.2; upload Graphite Meter **7.7 Gbit/s**, then OpenSpeedTest 7.5.
+- **Closest to the real speed, 1 Gbit/s upload, Chrome:** Graphite Meter **+0.1 %**, then OpenSpeedTest -0.4 %.
+- **Least server CPU per GB, 1 Gbit/s:** download Graphite Meter **0.06 s/GB**, then OpenSpeedTest 0.11; upload Graphite Meter **0.06 s/GB**, then LibreSpeed (Rust) 2.57.
+- **Least server memory, 1 Gbit/s:** Graphite Meter **14.9 MB**, then LibreSpeed (Rust) 22.4.
 - **Where Graphite Meter is not first:**
-  - upload without a speed limit in Chrome: 7.7 Gbit/s, OpenSpeedTest 8.0
-  - upload on a 10 Gbit/s line: 7.4 Gbit/s, OpenSpeedTest 7.9
-  - upload server CPU behind nginx: 4.91 s/GB, OpenSpeedTest 3.90
-  - server memory on a 100 Mbit/s line: 8.2 MB, LibreSpeed (Rust) 8.1
-  - browser CPU on a 100 Mbit/s line: 60.5 s/GB, LibreSpeed (Go) 36.2
-- **Not ranked:** speeds on lines that lose packets and downloads in Firefox without a speed limit. [Each test counts different seconds](#lines-that-lose-packets).
+  - upload on a 10 Gbit/s line: 7.5 Gbit/s, OpenSpeedTest 7.7
+  - download at 0.1 % packet loss: 74 Mbit/s, OpenSpeedTest 79
+  - upload at 1 % packet loss: 18.7 Mbit/s, OpenSpeedTest 19.6
+  - upload server CPU behind nginx: 4.58 s/GB, OpenSpeedTest 3.94
+  - browser CPU on a 100 Mbit/s line: 51.5 s/GB, LibreSpeed (Go) 37.8
 
 ### Speed
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-speed-chrome-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-chrome-light.png" alt="How fast a connection can each test measure in Chrome? Download / Upload, Gbit/s: Graphite Meter 18.7 / 7.7; LibreSpeed (Go) 12.0 / 7.5; LibreSpeed (PHP) 11.9 / 7.6; LibreSpeed (Rust) 12.1 / 7.5; OpenSpeedTest 10.5 / 8.0." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-speed-chrome-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-speed-chrome-light.png" alt="How fast a connection can each test measure in Chrome? Download / Upload, Gbit/s: Graphite Meter 18.3 / 7.7; LibreSpeed (Go) 11.1 / 7.1; LibreSpeed (PHP) 11.2 / 7.1; LibreSpeed (Rust) 11.0 / 7.0; OpenSpeedTest 9.6 / 7.5." width="700">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-speed-firefox-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download, not ranked / Upload, Gbit/s: Graphite Meter 6.1 / 9.2; LibreSpeed (Go) 2.3 / 6.2; LibreSpeed (PHP) 2.2 / 6.1; LibreSpeed (Rust) 2.2 / 6.1; OpenSpeedTest 3.5 / 7.0." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-speed-firefox-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download, second 4 to 6 / Upload, Gbit/s: Graphite Meter 5.9 / 9.0; LibreSpeed (Go) 2.1 / 5.7; LibreSpeed (PHP) 1.7 / 5.7; LibreSpeed (Rust) 2.2 / 5.7; OpenSpeedTest 3.3 / 6.5." width="700">
 </picture>
 
-Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. This run did not record what crossed the line in each second, so it does not rank them. [Reported speeds](results/2026-12-22-ci-run-51183683006/#unshaped-throughput-and-client-cpu)
+Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. The chart therefore shows what crossed the line from second 4 to 6 of every download. The uploads are the reported speeds. [Reported speeds](results/2026-12-24-ci-run-51492258296/#unshaped-throughput-and-client-cpu)
 
 GitHub hands out runners with different CPUs at random, and the fastest model moves roughly two to four times as
 much data through a browser as the slowest. Figures that depend on the CPU are therefore given for the same machine mix in every
 run: the median for each of the five common CPU models, then their geometric mean, each model counting equally. Every tool runs
-on every machine and gets the same treatment. This run had 5 × EPYC 9V74, 3 × Xeon 6975P-C, 3 × Xeon 8573C, 2 × EPYC 9V45, 1 × EPYC 7763, 1 × another model. [Values for each CPU model](results/2026-12-22-ci-run-51183683006/#figures-by-runner-cpu)
+on every machine and gets the same treatment. This run had 6 × Xeon 6975P-C, 4 × EPYC 9V74, 3 × EPYC 7763, 1 × EPYC 9V45, 1 × Xeon 8573C. [Values for each CPU model](results/2026-12-24-ci-run-51492258296/#figures-by-runner-cpu)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-speed-10-gigabit-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-10-gigabit-light.png" alt="How much of a 10 Gbit/s line do they reach in Chrome? Download / Upload, Gbit/s: Graphite Meter 9.6 / 7.4; LibreSpeed (Go) 9.3 / 7.7; LibreSpeed (PHP) 9.4 / 7.7; LibreSpeed (Rust) 9.4 / 7.7; OpenSpeedTest 9.2 / 7.9; iperf3 (reference) 9.6 / 9.6." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-speed-10-gigabit-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-speed-10-gigabit-light.png" alt="How much of a 10 Gbit/s line do they reach in Chrome? Download / Upload, Gbit/s: Graphite Meter 9.6 / 7.5; LibreSpeed (Go) 9.4 / 7.4; LibreSpeed (PHP) 9.4 / 7.3; LibreSpeed (Rust) 9.4 / 7.4; OpenSpeedTest 9.0 / 7.7; iperf3 (reference) 9.6 / 9.6." width="700">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-speed-command-line-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-speed-command-line-light.png" alt="How fast are the command-line clients? Download / Upload, Gbit/s: Graphite Meter 122 / 202; LibreSpeed 29 / 18; iperf3 (reference) 34 / 66." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-speed-command-line-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-speed-command-line-light.png" alt="How fast are the command-line clients? Download / Upload, Gbit/s: Graphite Meter 114 / 205; LibreSpeed 27 / 17; iperf3 (reference) 32 / 60." width="700">
 </picture>
 
 There is no network card in this setup, so these speeds show what the software can handle, not what a real line delivers.
@@ -59,29 +58,29 @@ There is no network card in this setup, so these speeds show what the software c
 ### Accuracy
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-accuracy-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-accuracy-light.png" alt="How far is the upload result from the real speed? In Chrome / In Firefox, %: Graphite Meter +0.1 % / 0.0 %; LibreSpeed (Go) -0.7 % / -3.9 %; LibreSpeed (PHP) -1.3 % / -4.0 %; LibreSpeed (Rust) -0.6 % / -4.0 %; OpenSpeedTest -0.3 % / -1.1 %." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-accuracy-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-accuracy-light.png" alt="How far is the upload result from the real speed? In Chrome / In Firefox, %: Graphite Meter +0.1 % / +0.1 %; LibreSpeed (Go) -0.5 % / -4.1 %; LibreSpeed (PHP) -1.3 % / -4.6 %; LibreSpeed (Rust) -0.7 % / -4.3 %; OpenSpeedTest -0.4 % / -1.3 %." width="700">
 </picture>
 
-Download results differ from iperf3 by -0.2 to 0.0 % in Chrome and -2.0 to 0.0 % in Firefox. On a 30 Mbit/s upload line with a long queue, the Chrome uploads differ
-by: Graphite Meter +0.1 %, LibreSpeed (Go) -3.7 %, LibreSpeed (PHP) +1.1 %, LibreSpeed (Rust) -4.4 %, OpenSpeedTest +1.4 %. [All differences](results/2026-12-22-ci-run-51183683006/#matched-1-gbits-agreement) · [Upload counter checks](results/2026-12-22-ci-run-51183683006/#upload-counter-checks) · [Latency](results/2026-12-22-ci-run-51183683006/#idle-latency-against-icmp)
+Download results differ from iperf3 by -0.3 to 0.0 % in Chrome and -2.0 to 0.0 % in Firefox. On a 30 Mbit/s upload line with a long queue, the Chrome uploads differ
+by: Graphite Meter 0.0 %, LibreSpeed (Go) -4.6 %, LibreSpeed (PHP) +1.3 %, LibreSpeed (Rust) -4.8 %, OpenSpeedTest +2.0 %. [All differences](results/2026-12-24-ci-run-51492258296/#matched-1-gbits-agreement) · [Upload counter checks](results/2026-12-24-ci-run-51492258296/#upload-counter-checks) · [Latency](results/2026-12-24-ci-run-51492258296/#idle-latency-against-icmp)
 
 ### Lines that lose packets
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-loss-light-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-loss-light-light.png" alt="What do they report when 0.1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 84 / 89; LibreSpeed (Go) 95 / 59; LibreSpeed (PHP) 96 / 36; LibreSpeed (Rust) 102 / 56; OpenSpeedTest 75 / 89; iperf3 (reference) 51 / 49." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-loss-light-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-loss-light-light.png" alt="How much gets through when 0.1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 74 / 78; LibreSpeed (Go) 61 / 46; LibreSpeed (PHP) 62 / 35; LibreSpeed (Rust) 62 / 53; OpenSpeedTest 79 / 76; iperf3 (reference) 51 / 46." width="700">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-loss-heavy-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-loss-heavy-light.png" alt="What do they report when 1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 20.0 / 19.8; LibreSpeed (Go) 16.9 / 9.7; LibreSpeed (PHP) 16.8 / 9.7; LibreSpeed (Rust) 17.4 / 9.6; OpenSpeedTest 19.6 / 19.9; iperf3 (reference) 12.8 / 12.8." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-loss-heavy-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-loss-heavy-light.png" alt="How much gets through when 1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 19.2 / 18.7; LibreSpeed (Go) 16.1 / 9.6; LibreSpeed (PHP) 15.7 / 9.6; LibreSpeed (Rust) 16.7 / 9.8; OpenSpeedTest 19.1 / 19.6; iperf3 (reference) 12.3 / 12.8." width="700">
 </picture>
 
-**These results are not a ranking.** A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
+A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
 seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
-speed it reports therefore depends on that timing, not only on the server. This run did not record what crossed the line in each second, so no
-test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer. Tests that open more
+speed it reports therefore depends on that timing, not only on the server. The charts show what crossed the line from second 4 to 6 of every transfer instead,
+measured by the bench in the same way for every tool ("Same seconds" in the tables). Tests that open more
 connections usually get more through on such a line, whatever the server.
 
 "Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
@@ -89,64 +88,64 @@ leaves out the fast start reports less than that.
 
 **0.1 % of packets lost, 1 Gbit/s line, Chrome**
 
-| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
-| --- | ---: | ---: | ---: | ---: |
-| Graphite Meter | 84 / 89 | 109 / 106 | 11.3 / 13.1 | -21 / -11 |
-| LibreSpeed (Go) | 95 / 59 | 118 / 78 | 6.9 / 9.9 | -20 / -26 |
-| LibreSpeed (PHP) | 96 / 36 | 125 / 54 | 6.9 / 11.2 | -19 / -31 |
-| LibreSpeed (Rust) | 102 / 56 | 126 / 73 | 6.9 / 10.2 | -22 / -23 |
-| OpenSpeedTest | 75 / 89 | 108 / 106 | 14.7 / 12.8 | -27 / -16 |
-| iperf3 (reference) | 51 / 49 | 77 / 73 | 12.3 / 12.2 | -34 / -32 |
+| Download / upload, Mbit/s | Same seconds | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter | 74 / **78** | 88 / 92 | 115 / 105 | 11.3 / 13.1 | -22 / -12 |
+| LibreSpeed (Go) | 61 / 46 | 98 / 51 | 120 / 66 | 6.9 / 10.3 | -16 / -13 |
+| LibreSpeed (PHP) | 62 / 35 | 96 / 35 | 126 / 53 | 6.9 / 11.1 | -22 / -31 |
+| LibreSpeed (Rust) | 62 / 53 | 94 / 61 | 115 / 75 | 6.9 / 10.0 | -18 / -17 |
+| OpenSpeedTest | **79** / 76 | 78 / 86 | 101 / 106 | 14.7 / 12.7 | -23 / -16 |
+| iperf3 (reference) | 51 / 46 | 50 / 48 | 82 / 75 | 12.3 / 12.2 | -38 / -35 |
 
 **1 % of packets lost, 100 Mbit/s line, Chrome**
 
-| Download / upload, Mbit/s | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
-| --- | ---: | ---: | ---: | ---: |
-| Graphite Meter | 20.0 / 19.8 | 23.2 / 20.4 | 11.3 / 12.8 | -13 / -3 |
-| LibreSpeed (Go) | 16.9 / 9.7 | 17.9 / 10.7 | 11.3 / 15.8 | -7 / -8 |
-| LibreSpeed (PHP) | 16.8 / 9.7 | 17.9 / 10.6 | 11.3 / 15.8 | -8 / -7 |
-| LibreSpeed (Rust) | 17.4 / 9.6 | 18.5 / 10.4 | 11.1 / 15.8 | -6 / -8 |
-| OpenSpeedTest | 19.6 / 19.9 | 20.9 / 20.6 | 14.7 / 12.4 | -7 / -2 |
-| iperf3 (reference) | 12.8 / 12.8 | 14.9 / 15.0 | 12.3 / 12.2 | -14 / -14 |
+| Download / upload, Mbit/s | Same seconds | Reported by the tool | Whole transfer | Length (s) | Reported against whole transfer (%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter | **19.2** / 18.7 | 19.6 / 19.8 | 22.5 / 20.7 | 11.3 / 13.0 | -13 / -4 |
+| LibreSpeed (Go) | 16.1 / 9.6 | 16.9 / 9.7 | 18.4 / 10.3 | 11.3 / 15.9 | -6 / -9 |
+| LibreSpeed (PHP) | 15.7 / 9.6 | 16.6 / 9.5 | 18.5 / 10.7 | 11.3 / 16.0 | -7 / -11 |
+| LibreSpeed (Rust) | 16.7 / 9.8 | 17.0 / 9.6 | 18.7 / 10.6 | 11.2 / 15.8 | -6 / -7 |
+| OpenSpeedTest | 19.1 / **19.6** | 19.6 / 21.1 | 21.4 / 21.2 | 14.7 / 12.5 | -8 / -3 |
+| iperf3 (reference) | 12.3 / 12.8 | 12.7 / 12.9 | 15.0 / 14.8 | 12.3 / 12.2 | -14 / -15 |
 
 ### Server load
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-server-cpu-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-server-cpu-light.png" alt="How much work does the server have to do? Download / Upload, s/GB: Graphite Meter 0.06 / 0.06; LibreSpeed (Go) 0.24 / 3.62; LibreSpeed (PHP) 0.27 / 3.60; LibreSpeed (Rust) 0.19 / 2.64; OpenSpeedTest 0.10 / 2.89; iperf3 (reference) 0.19 / 2.82." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-server-cpu-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-server-cpu-light.png" alt="How much work does the server have to do? Download / Upload, s/GB: Graphite Meter 0.06 / 0.06; LibreSpeed (Go) 0.25 / 3.55; LibreSpeed (PHP) 0.29 / 3.56; LibreSpeed (Rust) 0.20 / 2.57; OpenSpeedTest 0.11 / 2.90; iperf3 (reference) 0.20 / 2.76." width="700">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-server-memory-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-server-memory-light.png" alt="How much memory does the server need? 100 Mbit/s line / 1 Gbit/s line, MB: Graphite Meter 8.2 / 15.2; LibreSpeed (Go) 33.7 / 48.0; LibreSpeed (PHP) 64.2 / 78.6; LibreSpeed (Rust) 8.1 / 22.4; OpenSpeedTest 11.5 / 29.2; iperf3 (reference) 5.6 / 19.2." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-server-memory-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-server-memory-light.png" alt="How much memory does the server need? 100 Mbit/s line / 1 Gbit/s line, MB: Graphite Meter 8.2 / 14.9; LibreSpeed (Go) 33.7 / 47.9; LibreSpeed (PHP) 64.2 / 78.5; LibreSpeed (Rust) 8.3 / 22.4; OpenSpeedTest 11.5 / 29.2; iperf3 (reference) 5.6 / 19.1." width="700">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-server-cpu-nginx-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-server-cpu-nginx-light.png" alt="How much work is it behind an nginx reverse proxy? Download / Upload, s/GB: Graphite Meter 1.19 / 4.91; LibreSpeed (PHP) 2.17 / 3.93; OpenSpeedTest 1.57 / 3.90." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-server-cpu-nginx-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-server-cpu-nginx-light.png" alt="How much work is it behind an nginx reverse proxy? Download / Upload, s/GB: Graphite Meter 0.51 / 4.58; LibreSpeed (PHP) 2.30 / 3.99; OpenSpeedTest 1.66 / 3.94." width="700">
 </picture>
 
 CPU time is divided by the data moved, so a longer test does not count as more work.
-[Exact values](results/2026-12-22-ci-run-51183683006/#server-resources-at-1-gbits) · [CPU in every scenario](results/2026-12-22-ci-run-51183683006/server-cpu.md)
+[Exact values](results/2026-12-24-ci-run-51492258296/#server-resources-at-1-gbits) · [CPU in every scenario](results/2026-12-24-ci-run-51492258296/server-cpu.md)
 
 ### Browser load
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-22-ci-run-51183683006/chart-browser-cpu-dark.png">
-  <img src="results/2026-12-22-ci-run-51183683006/chart-browser-cpu-light.png" alt="How hard does each test make Chrome work? 100 Mbit/s line / No speed limit, s/GB: Graphite Meter 60.5 / 1.27; LibreSpeed (Go) 36.2 / 1.54; LibreSpeed (PHP) 37.3 / 1.55; LibreSpeed (Rust) 37.8 / 1.55; OpenSpeedTest 43.3 / 1.59." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/chart-browser-cpu-dark.png">
+  <img src="results/2026-12-24-ci-run-51492258296/chart-browser-cpu-light.png" alt="How hard does each test make Chrome work? 100 Mbit/s line / No speed limit, s/GB: Graphite Meter 51.5 / 1.30; LibreSpeed (Go) 37.8 / 1.65; LibreSpeed (PHP) 38.8 / 1.66; LibreSpeed (Rust) 39.8 / 1.70; OpenSpeedTest 45.1 / 1.73." width="700">
 </picture>
 
 ### More detail
 
-[Full report and tested versions](results/2026-12-22-ci-run-51183683006) has every table, including HTTP/2, HTTP/3 and WebTransport, long distances and competing traffic.
+[Full report and tested versions](results/2026-12-24-ci-run-51492258296) has every table, including HTTP/2, HTTP/3 and WebTransport, long distances and competing traffic.
 **5,490 of 5,490** tests completed, 0 were dropped because the machine was busy. The 25 and 40 Gbit/s shaped scenarios are skipped on these 4-vCPU runners. They require 8+ CPUs.
 
-[Benchmark source](https://github.com/zR-JB/selfhosted-speedtest-bench/tree/e9b6f38e62e5db2d45075c0d85625d82ae6a84f6) · [Workflow run and raw artifacts](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/51183683006) · [Previous report](results/2026-12-20-ci-run-50665677577)
+[Benchmark source](https://github.com/zR-JB/selfhosted-speedtest-bench/tree/8ed9a2a8604caddc391a257428d51678dc269196) · [Workflow run and raw artifacts](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/51492258296) · [Previous report](results/2026-12-22-ci-run-51183683006)
 
 <!-- historic-trends-start -->
 ## History
 
-**19 full runs** from 18.10.2026 to 22.12.2026, one point each. The correction for the
+**20 full runs** from 18.10.2026 to 24.12.2026, one point each. The correction for the
 [mix of runner CPUs](#speed) applies to every run and tool. If a run had no machine with one of the five CPU models, that value is
 estimated from how the model compared with the others in the remaining runs.
 
@@ -182,6 +181,7 @@ That held back the other tools' uploads the most, and their upload rates rose a 
 | 14.12.2026 | 0.14.13 | 14.7 | 11.2 | 11.1 | 11.1 | 10.1 |
 | 20.12.2026 | 0.14.14 | 15.6 | 11.5 | 11.5 | 11.5 | 10.6 |
 | 22.12.2026 | 0.15.0 | 18.7 | 12.0 | 11.9 | 12.1 | 10.5 |
+| 24.12.2026 | 0.16.0 | 18.3 | 11.1 | 11.2 | 11.0 | 9.6 |
 
 </details>
 
@@ -213,6 +213,7 @@ That held back the other tools' uploads the most, and their upload rates rose a 
 | 14.12.2026 | 0.14.13 | 6.0 | 5.0 | 5.0 | 5.0 | 5.2 |
 | 20.12.2026 | 0.14.14 | 6.7 | 5.1 | 5.1 | 5.1 | 5.3 |
 | 22.12.2026 | 0.15.0 | 7.7 | 7.5 | 7.6 | 7.5 | 8.0 |
+| 24.12.2026 | 0.16.0 | 7.7 | 7.1 | 7.1 | 7.0 | 7.5 |
 
 </details>
 
@@ -244,6 +245,7 @@ That held back the other tools' uploads the most, and their upload rates rose a 
 | 14.12.2026 | 0.14.13 | 0.31 | 5.30 | 5.70 | 4.04 | 3.47 |
 | 20.12.2026 | 0.14.14 | 0.09 | 5.44 | 5.79 | 4.21 | 4.16 |
 | 22.12.2026 | 0.15.0 | 0.06 | 3.62 | 3.60 | 2.64 | 2.89 |
+| 24.12.2026 | 0.16.0 | 0.06 | 3.55 | 3.56 | 2.57 | 2.90 |
 
 </details>
 
@@ -275,6 +277,7 @@ That held back the other tools' uploads the most, and their upload rates rose a 
 | 14.12.2026 | 0.14.13 | 15.8 | 48.1 | 78.1 | 22.6 | 29.4 |
 | 20.12.2026 | 0.14.14 | 15.7 | 48.1 | 78.0 | 22.5 | 29.4 |
 | 22.12.2026 | 0.15.0 | 15.2 | 48.0 | 78.6 | 22.4 | 29.2 |
+| 24.12.2026 | 0.16.0 | 14.9 | 47.9 | 78.5 | 22.4 | 29.2 |
 
 </details>
 
@@ -312,6 +315,7 @@ still applies: it changed the tools' results by different amounts.
 | 14.12.2026 | 0.14.13 | 60 | 8 | 9 | 8 | 0 |
 | 20.12.2026 | 0.14.14 | 82 | 5 | 4 | 2 | 0 |
 | 22.12.2026 | 0.15.0 | 77 | 11 | 11 | 13 | 0 |
+| 24.12.2026 | 0.16.0 | 93 | 16 | 15 | 14 | 0 |
 
 </details>
 
@@ -343,6 +347,7 @@ still applies: it changed the tools' results by different amounts.
 | 14.12.2026 | 0.14.13 | 18 | -3 | -4 | -4 | 0 |
 | 20.12.2026 | 0.14.14 | 24 | -3 | -3 | -3 | 0 |
 | 22.12.2026 | 0.15.0 | -8 | -2 | -2 | -3 | 0 |
+| 24.12.2026 | 0.16.0 | 0 | -2 | -4 | -2 | 0 |
 
 </details>
 
@@ -374,6 +379,7 @@ still applies: it changed the tools' results by different amounts.
 | 14.12.2026 | 0.14.13 | 17 | 114 | 128 | 95 | 0 |
 | 20.12.2026 | 0.14.14 | 58 | 177 | 225 | 148 | 0 |
 | 22.12.2026 | 0.15.0 | -40 | 109 | 149 | 86 | 0 |
+| 24.12.2026 | 0.16.0 | -40 | 134 | 141 | 85 | 0 |
 
 </details>
 <!-- historic-trends-end -->
