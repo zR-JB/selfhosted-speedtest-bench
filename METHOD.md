@@ -38,6 +38,9 @@ Exact versions, image digests and browser builds are in [`pins.json`](pins.json)
 HTTP/2, HTTP/3 and WebTransport run with TLS and a self-signed certificate, in Chrome and the terminal client only.
 HTTP/1.1 runs without TLS.
 
+The client runs `iperf3 -c HOST -P 4 -t 10 -O 2 -J`, adding `-R` for downloads. The reference leaves `-Z` and `--skip-rx-copy` off.
+On an unlimited line, the stream count, copy settings and virtual links inside one machine all affect the result.
+
 ## Behind nginx
 
 The browser talks plain HTTP/1.1 to nginx, and nginx opens a new connection to the tool for each request. This is not an
