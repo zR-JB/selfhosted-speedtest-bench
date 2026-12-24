@@ -1,4 +1,4 @@
-"""When a tool may be named the clear leader, and that stalled transfers stay visible. python3 bench/test_overview.py"""
+"""When a tool may be named the clear leader, that stalled transfers stay visible, and the CPU sums per test. python3 bench/test_overview.py"""
 
 import math
 import unittest
@@ -67,6 +67,22 @@ class ClearLead(unittest.TestCase):
         tied = {A: [100] * 7 + [99] * 8, B: [99] * 7 + [98] * 6 + [99] * 2}
         self.assertIsNone(close(tied, (A, B)))
         self.assertIsNone(close(tied, (B, A)))
+
+
+class WholeTest(unittest.TestCase):
+    ROW = {"job": 1, "rep": 1, "reported": {"startedAt": 1000, "endedAt": 19000, "browserCpuSeconds": 6}, "serverCpuSeconds": 2, "linkBytes": {"down": 3e9, "up": 1e9}}
+
+    def test_sums_each_test(self):
+        self.assertEqual(history.whole_test(self.ROW), (18, 4, 6, 2, 8, 2))
+        other = self.ROW | {"rep": 2, "serverCpuSeconds": 14, "linkBytes": {"down": 1e9, "up": 1e9}}
+        run = {"cells": {("s", A): [self.ROW, other]}}
+        self.assertEqual(history.by_vm(run, "s", A, lambda row: history.whole_test(row)[5]), {1: 6})
+
+    def test_missing_part(self):
+        for change in ({"serverCpuSeconds": None}, {"serverCpuSeconds": 0}, {"linkBytes": {"down": 0, "up": 0}}, {"linkBytes": {"down": 1}},
+                       {"reported": {"startedAt": 1000, "endedAt": 19000}}, {"reported": {"browserCpuSeconds": 6}}):
+            with self.subTest(change):
+                self.assertIsNone(history.whole_test(self.ROW | change))
 
 
 class Stalls(unittest.TestCase):

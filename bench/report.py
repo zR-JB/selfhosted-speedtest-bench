@@ -425,6 +425,18 @@ absolute_cpu = table(
      for client in [*CLIENTS, *FIREFOX]],
 )
 
+
+def cost_table(scenario, suffix=""):
+    rows = []
+    for client in [(f"{tool}{suffix}", browser) for browser in ("chrome", "firefox") for tool in DEFAULTS]:
+        if this["attempts"][scenario, client]:
+            valid = sum(history.whole_test(row) is not None for row in groups[scenario, client])
+            values = [point(measure(scenario, client, lambda row, at=at: (history.whole_test(row) or [None] * 6)[at])) for at in range(6)]
+            label = f"{TOOLS[client[0].removesuffix(suffix)]} · {client[1].capitalize()}"
+            rows.append([label, f"{valid}/{this['attempts'][scenario, client]}", number(values[0]), *(number(value, 2) for value in values[1:])])
+    return table(["Tool", "Tests", "Length (s)", "Link (GB)", "Browser CPU (s)", "Server CPU (s)", "Both per test (CPU s)", "Both per link GB (CPU s)"], rows)
+
+
 def interval_label(values, digits=1, signed=False, bold=False):
     if not values:
         return "—"
@@ -541,6 +553,18 @@ latency_method = """The idle baseline is the minimum of ten ICMP pings before ea
 probes can include additional protocol and processing time. On the FIFO path, the loaded estimate adds the
 same run’s median queue delay to that baseline. The app and queue sampler use distinct timing windows. Fair queuing can put
 probe traffic in a separate queue, so fq_codel runs lack a loaded-latency reference."""
+cost_method = """Both CPU values, the bytes and the ratio are added up for each test first. The table then shows the median of up to two
+passes on each machine, and the plain median over the machines. Medians of parts therefore do not add up exactly to the median of both.
+The CPU charts give five CPU models equal weight instead, so their values differ from these.
+“Tests” counts completed tests with every value, out of all tests kept. A test with a missing value is left out of the whole row.
+
+Link GB are decimal and count both directions on the line, packet headers included. Length and browser CPU run from the open browser to the
+result, idle latency included. Link GB and server CPU also include starting and closing the browser. Kernel time for network
+interrupts is not counted. The two CPU values come from different roles on the same machine, so their sum is time, not power or cost.
+Tests differ in length and in the data they move. A longer or faster test needs more CPU per test, and often less per GB.
+
+HTTP/2 rows also add encryption, and only Chrome runs them. Behind nginx, server CPU is the tool plus nginx, over plain HTTP/1.1, with the
+nginx settings each tool documents."""
 uncapped_method = """Unshaped runs remove the rate limit and artificial delay, with offloads enabled. The runner gives the
 server one vCPU and the client two. The tool, client, server and VM can all affect the observed rate.
 These are single-test results on a virtual link. Production capacity also depends on the network and
@@ -634,6 +658,10 @@ if NO_LOADED_LATENCY in releases or TERMINAL_NO_LOADED_LATENCY in releases:
 DEFAULTS = {tool: TOOLS[tool] for tool in ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest")
             if tool in pins["tools"]}
 WITH_REFERENCE = DEFAULTS | {"iperf3": "iperf3 (reference)"}
+COST_CASES = [(f"HTTP/1.1, no encryption, {line}", scenario) for line, scenario in (
+    ("100 Mbit/s line", SLOW), ("1 Gbit/s line", PLAIN), ("10 Gbit/s line", FAST), ("no limit", UNCAPPED))]
+COST_CASES += [(f"HTTP/2, TLS, {line}", scenario, "-h2") for line, scenario in (("1 Gbit/s line", PLAIN), ("10 Gbit/s line", FAST))]
+COST_CASES.append(("HTTP/1.1 behind nginx, nginx included, 1 Gbit/s line", PROXY))
 LOSS_CLIENTS = [(tool, "chrome") for tool in DEFAULTS] + [REFERENCE]
 timed = all(measure(*case) for case in (
     *((scenario, client, same_seconds(direction))
@@ -711,6 +739,9 @@ summary_heading = "\n\n".join([
     resource_table,
     "Absolute server CPU time for the complete 1 Gbit/s test and each transfer phase.",
     absolute_cpu,
+    "### CPU for a whole test",
+    cost_method,
+    *(f"**{title}**\n\n{cost_table(*case)}" for title, *case in COST_CASES),
     *([probes_comparison.rstrip()] if probes_comparison else []),
     "### Upload counter checks",
     receiver_method,

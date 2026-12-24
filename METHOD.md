@@ -14,6 +14,7 @@
 | Server CPU | CPU seconds of the server container during a transfer, per GB on its interface in both directions. Behind nginx it includes nginx. Kernel time for network interrupts is not counted. |
 | Server memory | `memory.peak` of the container. Behind nginx it is the sum of both peaks. |
 | Browser CPU | CPU seconds of all browser processes for the whole test, per GB on the line. |
+| CPU for a whole test | Browser plus server CPU, added up for each test, then the median per machine and over the machines. Shown per test and per GB on the line in the detailed report. A test with any missing value is left out. |
 | Own share | Speed of the tool's own traffic on a line it shares with one other TCP transfer. More is not better. |
 
 On 22.12.2026 the simulated network moved to its own CPU cores ([#31](https://github.com/zR-JB/selfhosted-speedtest-bench/pull/31)). Speed and CPU values
@@ -57,6 +58,7 @@ differ between tools. Server CPU and memory include nginx.
 - Browsers run with a window under Xvfb and a fresh profile per test.
 - Every machine runs all lines twice, the second time with the tools in reverse order.
 - A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows on the plain 100 Mbit/s, 1 Gbit/s and 10 Gbit/s lines, behind nginx and with the long queue.
+- The [candidate workflow](.github/workflows/candidate.yml) measures unreleased Graphite Meter builds. Its numbers stay in that workflow run and never enter this report, which covers pinned releases only.
 - The bench runs monthly and when a pinned version changes. A [smoke test](.github/workflows/smoke.yml) runs first, and the report is [published automatically](.github/workflows/publish-report.yml).
 
 All lines are in [`scenarios.json`](scenarios.json), the code that starts and reads each tool is in [`bench/driver/adapters`](bench/driver/adapters).
