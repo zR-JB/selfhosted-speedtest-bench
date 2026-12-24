@@ -58,7 +58,7 @@ differ between tools. Server CPU and memory include nginx.
 - The shaper adds half the ping on each side, limits the rate and queues with `fq_codel`, or with a fixed queue on the 30 Mbit/s line. MTU is 1,500 bytes.
 - Offloads are off up to 1 Gbit/s and with packet loss. They are on from 10 Gbit/s and without a limit.
 - Client, shaper and server each have their own CPU cores on the four-core machines, including the cores that receive packets.
-- Browsers run with a window under Xvfb and a fresh profile per test.
+- Browsers run with a window under Xvfb and a fresh profile per test. Chrome's account sign-in is off in that profile, because its toolbar prompt would animate during a transfer.
 - Every machine runs all lines twice, the second time with the tools in reverse order.
 - A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows on the plain 100 Mbit/s, 1 Gbit/s and 10 Gbit/s lines, behind nginx and with the long queue.
 - The [candidate workflow](.github/workflows/candidate.yml) measures unreleased Graphite Meter builds. Its numbers stay in that workflow run and never enter this report, which covers pinned releases only.
