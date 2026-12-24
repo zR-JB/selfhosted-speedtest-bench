@@ -1,10 +1,15 @@
 """When a tool may be named the clear leader, that stalled transfers stay visible, and the CPU sums per test. python3 bench/test_overview.py"""
 
 import gzip
+import hashlib
 import json
 import math
+import re
+import subprocess
+import sys
 import unittest
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -108,28 +113,59 @@ class Stalls(unittest.TestCase):
             for phase in row["serverPhases"].values():
                 phase.pop("cpuSeconds", None)
 
+        def no_phases(row):
+            row["serverPhases"] = {"down": {}, "up": {}}
+
         def failed(row):
             row["reported"]["outcome"] = "timeout"
 
-        latest = max(Path(__file__).parent.parent.glob("results/*-ci-run-*"))
-        archive = json.loads(gzip.decompress((latest / "measurements.json.gz").read_bytes()))
-        for name, scenarios, tools, change, texts in (
-            ("no peak behind nginx", ("proxy-1000",), overview.TOOLS, no_peak, ("Server memory behind nginx, : Graphite Meter no value",)),
-            ("no server CPU", ("accuracy-1000", "proxy-1000"), overview.TOOLS, no_cpu, ("Download, CPU s per GB: Graphite Meter no value", "Server memory, direct, : Graphite Meter 1")),
-            ("one tool always fails", ("accuracy-1000",), ("openspeedtest",), failed, ("OpenSpeedTest no value",)),
-        ):
-            with self.subTest(name), TemporaryDirectory() as folder:
-                target = Path(folder) / latest.name
-                target.mkdir()
-                (target / "provenance.json").write_bytes((latest / "provenance.json").read_bytes())
-                rows = json.loads(json.dumps(archive["runs"]))
-                for row in rows:
-                    if row["scenario"] in scenarios and row["tool"] in tools and row.get("browser") == "chrome":
-                        change(row)
-                (target / "measurements.json.gz").write_bytes(gzip.compress(json.dumps({"runs": rows}).encode(), 1))
-                images = overview.build(history.load_runs(folder), 0, target).images
-                for text in texts:
-                    self.assertIn(text, images["server"])
+        root = Path(__file__).parent.parent
+        latest = max(root.glob("results/*-ci-run-*"))
+        archive = gzip.decompress((latest / "measurements.json.gz").read_bytes())
+        provenance = json.loads((latest / "provenance.json").read_text())
+        gigabit, proxy, loss, every = ("accuracy-1000",), ("proxy-1000",), ("loss-1000",), tuple(scenario["id"] for scenario in provenance["scenarios"])
+        one = ("openspeedtest",)
+        empty = r"[^.]*Graphite Meter no value"
+        cases = {
+            "unchanged": ((), (), None, ()),
+            "no peak behind nginx": (proxy, overview.TOOLS, no_peak, (r"Server memory behind nginx" + empty,)),
+            "no server CPU": (gigabit + proxy, overview.TOOLS, no_cpu, (r"Server CPU, HTTP/1.1, no encryption, Upload" + empty.replace("[^.]*", ".*?"),)),
+            "one tool without phases under loss": (loss, one, no_phases, (r"0.1 % packet loss, Chrome, Download.*?OpenSpeedTest no value",)),
+            "one tool fails under loss": (loss, one, failed, (r"0.1 % packet loss, Chrome, Download.*?OpenSpeedTest no value",)),
+            "no tool has phases under loss": (loss, (*overview.TOOLS, "iperf3"), no_phases, (r"0.1 % packet loss, Chrome, Download" + empty.replace("[^.]*", ".*?"),)),
+            "one tool always fails": (every, one, failed, (r"No limit, Chrome, Download.*?OpenSpeedTest no value",)),
+        }
+
+        def publish(case):
+            scenarios, tools, change, _ = case
+            rows = json.loads(archive)["runs"]
+            for row in rows:
+                if row["scenario"] in scenarios and row["tool"] in tools and row.get("browser") in ("chrome", None):
+                    change(row)
+            with TemporaryDirectory() as folder:
+                target = Path(folder) / "results" / latest.name
+                target.mkdir(parents=True)
+                (Path(folder) / "README.md").write_text((root / "README.md").read_text())
+                (target / "README.md").write_text((latest / "README.md").read_text())
+                data = json.dumps({"runs": rows, "noisy": 0}).encode()
+                (target / "measurements.json.gz").write_bytes(gzip.compress(data, 1))
+                (target / "provenance.json").write_text(json.dumps(provenance | {"measurementsSha256": hashlib.sha256(data).hexdigest()}))
+                done = subprocess.run([sys.executable, "-B", root / "bench/report.py", provenance["runId"], "--from-archive", "--rerender"],
+                                      cwd=folder, capture_output=True, text=True, timeout=60)
+                return done.stderr + done.stdout, (Path(folder) / "README.md").read_text(), (target / "README.md").read_text()
+
+        with ThreadPoolExecutor(4) as pool:
+            published = dict(zip(cases, pool.map(publish, cases.values()), strict=True))
+        memory = re.compile(r"Server memory, direct.*?\. Server")
+        for name, (output, readme, report) in published.items():
+            with self.subTest(name):
+                self.assertEqual(output, "")
+                for pattern in cases[name][3]:
+                    self.assertRegex(readme, pattern)
+                if name.endswith(("nginx", "CPU", "loss")):
+                    self.assertEqual(memory.search(readme).group(), memory.search(published["unchanged"][1]).group())
+                if "tool" in name and "loss" in name:
+                    self.assertNotIn("**", report.split("**0.1 % of packets lost")[1].split("**1 % of")[0].split("Chrome**")[1])
 
     def test_latest_run_without_a_value(self):
         latest, earlier = view({}), view({(tool, "chrome"): 90 for tool in overview.TOOLS})

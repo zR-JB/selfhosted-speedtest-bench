@@ -4,7 +4,7 @@
 
 | Number | Definition |
 | --- | --- |
-| Speed | Bytes the shaper delivered from second 4 to 6 of each transfer, packet headers included. The same seconds for every tool. A transfer that ends earlier has no value, which is common for LibreSpeed at 160 ms ping. |
+| Speed | Bytes the shaper delivered from second 4 to 6 of each transfer, packet headers included. The same seconds for every tool. A transfer that ends earlier or has a missing reading has no value. The first is common for LibreSpeed at 160 ms ping. |
 | Typical value | The median of up to two passes on each machine, then the median over the machines. |
 | Typical value where the CPU is the limit | Speeds on the 10 Gbit/s line and without a limit, and CPU per GB: the median for each of five common CPU models, then their geometric mean. A run without one of the models gets an estimate from how that model compares in the other runs. |
 | Clear lead, bold | Better than every other tool by at least 5 % in the typical value and, on matched passes, on the same 13 of 15 machines (all but two), and not behind any of them on any CPU model. For the difference from iperf3 the margin is 0.5 percentage points, and all three checks use the difference without its sign. No lead is named unless the leader and every rival both have a value in at least nine tenths of the passes. Failed passes count as missing. iperf3 does not compete. |

@@ -491,15 +491,15 @@ const STEADY_SKIP_MS = 1500;
 const STEADY_MIN_PHASE_MS = 3000;
 
 // What the shaper delivered in each full second from the start of a transfer, pauses included. Blocks with less than a
-// tenth of the largest one's bytes are page loads, not the transfer.
+// tenth of the largest one's bytes are page loads, not the transfer. A missing or falling reading leaves none, since the seconds
+// around it are unknown.
 function secondBytes(samples, blocks, column) {
   const largest = Math.max(...blocks.map((block) => block.bytes));
   const transfer = blocks.filter((block) => block.bytes >= largest / 10);
-  const counts = samples.filter((sample) => sample[column] != null);
-  if (!transfer.length || !(counts[0]?.[0] <= transfer[0].start && counts.at(-1)[0] >= transfer.at(-1).end)) return [];
+  if (!transfer.length || samples.some((sample, i) => sample[column] == null || sample[column] < samples[i - 1]?.[column])) return [];
   const delivered = (t) => {
-    const next = Math.max(1, counts.findIndex((sample) => sample[0] >= t));
-    const [before, after] = [counts[next - 1], counts[next]];
+    const next = Math.max(1, samples.findIndex((sample) => sample[0] >= t));
+    const [before, after] = [samples[next - 1], samples[next]];
     return before[column] + ((after[column] - before[column]) * (t - before[0])) / (after[0] - before[0]);
   };
   const { start } = transfer[0];

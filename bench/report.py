@@ -164,6 +164,8 @@ baseline = {(row["scenario"], row["job"], row["rep"]): row for row in completed 
 measured = [row for row in completed if row["scenario"] in (PLAIN, FAST, LOSS, FIFO, UNCAPPED)]
 if not measured:
     sys.exit("No completed measurements for the overview comparisons")
+if not any(phase.get("secondBytes") for row in completed for phase in row["serverPhases"].values()):
+    sys.exit("This run has no bytes per second for the charts. Use the source revision that published it.")
 
 
 def same_pass(row):
@@ -376,8 +378,11 @@ def group_leaders(values, digits, preference):
 
 
 def ranked_values(clients, scenario, metric, digits, preference, unranked=frozenset()):
+    """The best of each group in bold, unless a client of that group ran without a value."""
     values = {client: point(measure(scenario, client, metric)) for client in clients}
-    best = group_leaders(values, digits, preference) - unranked
+    unknown = {client for client, value in values.items() if value is None and this["attempts"][scenario, client]}
+    open_groups = {client for group in (CHROME, FIREFOX, NATIVE) if unknown & {*group} for client in group}
+    best = group_leaders(values, digits, preference) - unranked - open_groups
     return {client: f"**{number(value, digits)}**" if client in best else number(value, digits)
             for client, value in values.items()}
 
@@ -664,16 +669,12 @@ COST_CASES = [(f"HTTP/1.1, no encryption, {line}", scenario) for line, scenario 
 COST_CASES += [(f"HTTP/2, TLS, {line}", scenario, "-h2") for line, scenario in (("1 Gbit/s line", PLAIN), ("10 Gbit/s line", FAST))]
 COST_CASES.append(("HTTP/1.1 behind nginx, nginx included, 1 Gbit/s line", PROXY))
 LOSS_CLIENTS = [(tool, "chrome") for tool in DEFAULTS] + [REFERENCE]
-timed = all(measure(*case) for case in (
-    *((scenario, client, same_seconds(direction))
-      for scenario in (LIGHT_LOSS, LOSS) for client in LOSS_CLIENTS for direction in ("down", "up")),
-    *((UNCAPPED, (tool, "firefox"), same_seconds("down")) for tool in DEFAULTS)))
 SECONDS = f"second {SAME_SECONDS.start} to {SAME_SECONDS.stop}"
 
 
 def loss_table(scenario, digits):
     metrics = [
-        *([("Same seconds", same_seconds, digits, "highest")] if timed else []),
+        ("Same seconds", same_seconds, digits, "highest"),
         ("Reported by the tool", lambda direction: rate({"down": DOWNLOAD, "up": UPLOAD}[direction]), digits, None),
         ("Whole transfer", whole_transfer, digits, None),
         ("Length (s)", phase_seconds, 1, None),
@@ -691,19 +692,15 @@ def loss_table(scenario, digits):
 loss_reason = """A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
 seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
 speed it reports therefore depends on that timing, not only on the server."""
-loss_text = (f"""{loss_reason} The charts show what crossed the line from {SECONDS} of every transfer instead,
+loss_text = f"""{loss_reason} The charts show what crossed the line from {SECONDS} of every transfer instead,
 measured by the bench in the same way for every tool ("Same seconds" in the tables)."""
-             if timed else
-             f"""**These results are not a ranking.** {loss_reason} This run did not record what crossed the line in each second, so no
-test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer.""")
 loss_text += """ Tests that open more
 connections usually get more through on such a line, whatever the server.
 
 "Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
 leaves out the fast start reports less than that."""
-firefox_text = "Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. " + (
-    f"The charts therefore show what crossed the line from {SECONDS} of every transfer." if timed else
-    "This run did not record what crossed the line in each second, so it does not rank them.")
+firefox_text = ("Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. "
+                f"The charts therefore show what crossed the line from {SECONDS} of every transfer.")
 loss_tables = "\n\n".join(f"**{title}**\n\n{loss_table(scenario, digits)}" for title, scenario, digits in (
     ("0.1 % of packets lost, 1 Gbit/s line, Chrome", LIGHT_LOSS, 0), ("1 % of packets lost, 100 Mbit/s line, Chrome", LOSS, 1)))
 
@@ -796,8 +793,6 @@ cpu_tables = "\n\n".join(by_cpu_table(*case) for case in (
 ))
 summary_heading += f"\n### Figures by runner CPU\n\n{correction}\n\nThe number of machines is in brackets. {machine_mix}.\n\n{cpu_tables}\n"
 
-if not timed:
-    sys.exit("This run has no bytes per second for the charts. Use the source revision that published it.")
 view = overview.build(published, position, report)
 scenario_labels = {
     "accuracy-100": "100 Mbit/s", PLAIN: "1 Gbit/s", FAST: "10 Gbit/s",

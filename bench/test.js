@@ -132,8 +132,6 @@ test("serverPhases records what the shaper delivered per second, from the transf
   add(12, 10_000_000, 9_000_000);
   add(4, 0, 0);
   add(9, 5_000_000, 5_000_000);
-  // One unreadable counter is bridged from its neighbours.
-  samples[20][5] = null;
   const split = serverPhases(samples);
   assert.deepEqual(split.down.secondBytes, [90_000_000, 38_000_000]);
   assert.deepEqual(split.up.secondBytes, []);
@@ -235,4 +233,24 @@ test("reports leave out missing server readings instead of counting them as 0", 
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("serverPhases gives no seconds for a direction whose shaper counter is missing or falls", () => {
+  const phases = (change = () => {}) => {
+    const [client, server] = [counterTotal(), counterTotal()];
+    return serverPhases(Array.from({ length: 141 }, (_, i) => {
+      const raw = { cpu: i * 1e4, down: Math.min(i, 70) * 1e7, up: Math.max(i - 70, 0) * 1e7 };
+      const link = [raw.up, raw.down];
+      change(raw, i);
+      return [i * 100, raw.cpu, raw.cpu, ...link, client([[0, raw.down]])[1], server([[0, raw.up]])[1]];
+    }));
+  };
+  const whole = phases();
+  assert.deepEqual(whole.down.secondBytes.slice(4, 6), [1e8, 1e8]);
+  const reset = phases((raw, i) => { if (i >= 45) raw.down -= 45e7; });
+  assert.deepEqual(reset, { ...whole, down: { ...whole.down, secondBytes: [] } });
+  assert.deepEqual(phases((raw, i) => { if (i >= 100) raw.up -= 30e7; }), { ...whole, up: { ...whole.up, secondBytes: [] } });
+  assert.deepEqual(phases((raw, i) => { if (i === 50) raw.down = NaN; }).down.secondBytes, []);
+  const unread = phases((raw, i) => { if (i === 50) raw.cpu = null; });
+  assert.deepEqual([unread.down.secondBytes, unread.down.bytes], [whole.down.secondBytes, whole.down.bytes]);
 });

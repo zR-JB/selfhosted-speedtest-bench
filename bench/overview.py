@@ -159,7 +159,7 @@ def speeds(view, title, detail, scenario, unit, digits, groups=BROWSERS, *, refe
     readers = [lambda client, clients, metric=metric: cell(view, scenario, client, rivals(clients), metric, digits, "higher", corrected) for metric in metrics]
     rows = table(groups, readers)
     note = next((cell.note for _, lines in rows for _, _, cells in lines for cell in cells if cell and cell.note), None)
-    foot = note and f"{note}: {note.replace('/', ' of ')} transfers lasted {WINDOW.stop} seconds or longer and are compared"
+    foot = note and f"{note}: {note.replace('/', ' of ')} tests had readings for seconds {WINDOW.start} to {WINDOW.stop}"
     return charts.Dots(title, detail, columns, rows, foot)
 
 

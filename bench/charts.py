@@ -55,6 +55,8 @@ class Canvas:
         self.parts.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{self.color(color)}" text-anchor="{anchor}"{weight}>{escape(text)}</text>')
 
     def line(self, points, color, width=1, opacity=1, dash=None):
+        if not points:
+            return
         extra = f' stroke-dasharray="{dash}"' if dash else ""
         self.parts.append(f'<path d="M{"L".join(f"{x:.1f} {y:.1f}" for x, y in points)}" fill="none" stroke="{self.color(color)}" stroke-width="{width}" '
                           f'stroke-opacity="{opacity}" stroke-linejoin="round" stroke-linecap="round"{extra}/>')
@@ -181,9 +183,9 @@ class Traces:
         canvas.line([(at + 1, y + 74), (at + 17, y + 74)], "ink", 1.6, dash="1 4")
         canvas.text(at + 25, y + 78.5, "iperf3", 13)
         wide = (width - 2 * PAD - 34) / 2
-        known = [value for _, series, reference in self.columns for values in [reference, *(line for _, line in series)] for value in values if value]
+        known = [value for _, series, reference in self.columns for values in [reference, *(line for _, line in series)] for value in values if value] or [1]
         low, high = math.log10(min(known) * 0.85), math.log10(max(known) * 1.15)
-        length = max(len(line) for _, series, _ in self.columns for _, line in series)
+        length = max(self.window.stop, *(len(line) for _, series, _ in self.columns for _, line in series))
         top, bottom = y + 122, y + self.height - 40
         up = lambda value: bottom - (math.log10(value) - low) / (high - low) * (bottom - top) if value else bottom
         for index, (heading, series, reference) in enumerate(self.columns):
