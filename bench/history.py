@@ -4,7 +4,7 @@ import gzip
 import json
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import fmean, median
 
@@ -29,11 +29,13 @@ def load_runs(results):
             rows = json.loads(gzip.decompress((folder / "measurements.json.gz").read_bytes()))["runs"]
         else:
             hosts, pins, rows = _load_jobs(folder)
-        cells = defaultdict(list)
+        cells, attempts = defaultdict(list), Counter()
         for row in rows:
+            cell = row["scenario"], (row["tool"], row.get("browser"))
+            attempts[cell] += 1
             if row["reported"]["outcome"] == "complete":
-                cells[row["scenario"], (row["tool"], row.get("browser"))].append(row)
-        runs.append({"id": int(number), "day": day, "cells": cells,
+                cells[cell].append(row)
+        runs.append({"id": int(number), "day": day, "cells": cells, "attempts": attempts,
                      "cpus": {job: host["cpu"] for job, host in hosts.items()},
                      "steered": all(host.get("steered") for host in hosts.values()),
                      "version": pins["tools"]["graphite-meter"]["version"]})
@@ -63,11 +65,17 @@ def by_vm(run, scenario, client, metric):
     return {job: median(passes) for job, passes in values.items()}
 
 
-def against(run, scenario, client, reference, metric):
-    """Median over the run's machines of the difference in % from `reference` on the same machine."""
-    own, theirs = (by_vm(run, scenario, each, metric) for each in (client, reference))
-    gaps = [100 * (own[job] / theirs[job] - 1) for job in own.keys() & theirs.keys()]
-    return median(gaps) if gaps else None
+def gaps(run, scenario, client, field):
+    """Difference from iperf3 in % for every test with an iperf3 value from the same machine and pass."""
+    base = {(row["job"], row["rep"]): row["reported"].get(field) for row in run["cells"][scenario, ("iperf3", None)]}
+    return {(row["job"], row["rep"]): 100 * (row["reported"][field] / reference - 1) for row in run["cells"][scenario, client]
+            if row["reported"].get(field) is not None and (reference := base.get((row["job"], row["rep"])))}
+
+
+def distance(run, scenario, client, field):
+    """Median size of those differences. The sign is dropped per test, so that readings above and below do not cancel out."""
+    sizes = [abs(gap) for gap in gaps(run, scenario, client, field).values()]
+    return median(sizes) if sizes else None
 
 
 def by_cpu(run, scenario, client, metric):
@@ -80,10 +88,13 @@ def by_cpu(run, scenario, client, metric):
 def standardised(runs, scenario, client, metric):
     """Geometric mean over CPU_MODELS for each run. A model the run did not get is filled in from how it compared with
     the run's other models, for the same client and measurement setup, in the remaining runs."""
-    logs = [{cpu: math.log(value) for cpu, value in by_cpu(run, scenario, client, metric).items() if cpu in CPU_MODELS}
-            for run in runs]
+    models = [{cpu: value for cpu, value in by_cpu(run, scenario, client, metric).items() if cpu in CPU_MODELS} for run in runs]
+    logs = [{cpu: math.log(value) for cpu, value in values.items() if value > 0} for values in models]
     result = []
-    for run, own in zip(runs, logs, strict=True):
+    for run, values, own in zip(runs, models, logs, strict=True):
+        if len(own) < len(values):
+            result.append(0)  # a stall on one model makes the geometric mean zero
+            continue
         filled = dict(own)
         for cpu in CPU_MODELS.keys() - own.keys():
             gaps = [other[cpu] + fmean(own[shared] - other[shared] for shared in own.keys() & other.keys())

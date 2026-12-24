@@ -65,7 +65,6 @@ jobs:
         id: report
         if: steps.bench.outputs.full == 'true'
         run: |
-          python3 -m pip install --quiet --only-binary=:all: matplotlib
           python3 bench/report.py "$RUN_ID" "$RUNNER_TEMP/bench"
       - name: Publish report
         if: steps.report.outputs.report != ''
@@ -73,7 +72,7 @@ jobs:
           REPORT: ${{ steps.report.outputs.report }}
         run: |
           git add README.md "$REPORT/README.md" "$REPORT/server-cpu.md" \
-            "$REPORT"/*.png results/history-*.png \
+            "$REPORT"/*.svg \
             "$REPORT/provenance.json" "$REPORT/measurements.json.gz"
           git diff --cached --check
           git diff --cached --quiet && exit 0

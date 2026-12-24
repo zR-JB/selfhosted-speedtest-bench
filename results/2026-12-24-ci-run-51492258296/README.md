@@ -12,7 +12,7 @@ Provenance records the job order, CPU allocation, pinned releases and workload d
 
 To regenerate the overview tables and charts from the committed archive, run
 `python3 bench/report.py 51492258296 --from-archive --rerender` from the repository root.
-The renderer uses Python 3 with Matplotlib. When this is the latest run, the command also updates
+The renderer needs only Python 3. When this is the latest run, the command also updates
 the root README. Regenerating the detailed pass tables requires all 15 job artifacts, Node.js 22 or later,
 and the benchmark source revision in local Git history. Use
 `python3 bench/report.py 51492258296 /path/to/artifacts --rerender` while they remain available.
@@ -20,58 +20,48 @@ and the benchmark source revision in local Git history. Use
 ## Charts
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-chrome-dark.png">
-  <img src="./chart-speed-chrome-light.png" alt="How fast a connection can each test measure in Chrome? Download / Upload, Gbit/s: Graphite Meter 18.3 / 7.7; LibreSpeed (Go) 11.1 / 7.1; LibreSpeed (PHP) 11.2 / 7.1; LibreSpeed (Rust) 11.0 / 7.0; OpenSpeedTest 9.6 / 7.5." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./speed-dark.svg">
+  <img src="./speed-light.svg" alt="Speed on fast lines. No limit, Chrome, Download, Gbit/s: Graphite Meter 18.4 (clear lead), LibreSpeed Go 11.2, LibreSpeed PHP 11.2, LibreSpeed Rust 11.0, OpenSpeedTest 9.7. No limit, Chrome, Upload, Gbit/s: Graphite Meter 7.5, LibreSpeed Go 7.1, LibreSpeed PHP 7.1, LibreSpeed Rust 7.0, OpenSpeedTest 7.6. No limit, Firefox, Download, Gbit/s: Graphite Meter 5.9 (clear lead), LibreSpeed Go 2.1, LibreSpeed PHP 1.7, LibreSpeed Rust 2.2, OpenSpeedTest 3.3. No limit, Firefox, Upload, Gbit/s: Graphite Meter 9.1 (clear lead), LibreSpeed Go 5.7, LibreSpeed PHP 5.8, LibreSpeed Rust 5.7, OpenSpeedTest 6.6. 10 Gbit/s line, Chrome, Download, Gbit/s: Graphite Meter 9.6, LibreSpeed Go 9.4, LibreSpeed PHP 9.4, LibreSpeed Rust 9.4, OpenSpeedTest 9.0. 10 Gbit/s line, Chrome, Upload, Gbit/s: Graphite Meter 7.6, LibreSpeed Go 7.4, LibreSpeed PHP 7.3, LibreSpeed Rust 7.4, OpenSpeedTest 7.8. 10 Gbit/s line, Firefox, Download, Gbit/s: Graphite Meter 5.9 (clear lead), LibreSpeed Go 2.3, LibreSpeed PHP 2.3, LibreSpeed Rust 2.4, OpenSpeedTest 3.3. 10 Gbit/s line, Firefox, Upload, Gbit/s: Graphite Meter 8.1 (clear lead), LibreSpeed Go 6.1, LibreSpeed PHP 6.1, LibreSpeed Rust 6.1, OpenSpeedTest 6.9" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-firefox-dark.png">
-  <img src="./chart-speed-firefox-light.png" alt="How fast a connection can each test measure in Firefox? Download, second 4 to 6 / Upload, Gbit/s: Graphite Meter 5.9 / 9.0; LibreSpeed (Go) 2.1 / 5.7; LibreSpeed (PHP) 1.7 / 5.7; LibreSpeed (Rust) 2.2 / 5.7; OpenSpeedTest 3.3 / 6.5." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./loss-dark.svg">
+  <img src="./loss-light.svg" alt="Speed with packet loss. 0.1 % packet loss, Chrome, Download, Mbit/s: Graphite Meter 77, LibreSpeed Go 64, LibreSpeed PHP 65, LibreSpeed Rust 65, OpenSpeedTest 82. 0.1 % packet loss, Chrome, Upload, Mbit/s: Graphite Meter 81, LibreSpeed Go 48, LibreSpeed PHP 37, LibreSpeed Rust 56, OpenSpeedTest 80. 0.1 % packet loss, Firefox, Download, Mbit/s: Graphite Meter 76, LibreSpeed Go 81, LibreSpeed PHP 82, LibreSpeed Rust 82, OpenSpeedTest 84. 0.1 % packet loss, Firefox, Upload, Mbit/s: Graphite Meter 78, LibreSpeed Go 38, LibreSpeed PHP 41, LibreSpeed Rust 41, OpenSpeedTest 83. 1 % packet loss, Chrome, Download, Mbit/s: Graphite Meter 20.1, LibreSpeed Go 16.8, LibreSpeed PHP 16.4, LibreSpeed Rust 17.5, OpenSpeedTest 20.0. 1 % packet loss, Chrome, Upload, Mbit/s: Graphite Meter 19.6, LibreSpeed Go 10.0, LibreSpeed PHP 10.0, LibreSpeed Rust 10.2, OpenSpeedTest 20.5. 1 % packet loss, Firefox, Download, Mbit/s: Graphite Meter 19.6, LibreSpeed Go 20.0, LibreSpeed PHP 20.4, LibreSpeed Rust 20.2, OpenSpeedTest 20.2. 1 % packet loss, Firefox, Upload, Mbit/s: Graphite Meter 20.4, LibreSpeed Go 10.0, LibreSpeed PHP 9.8, LibreSpeed Rust 10.2, OpenSpeedTest 20.1" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-command-line-dark.png">
-  <img src="./chart-speed-command-line-light.png" alt="How fast are the command-line clients? Download / Upload, Gbit/s: Graphite Meter 114 / 205; LibreSpeed 27 / 17; iperf3 (reference) 32 / 60." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./distance-dark.svg">
+  <img src="./distance-light.svg" alt="Long distance and a shared line. 160 ms ping, Chrome, Download, Mbit/s: Graphite Meter 281, LibreSpeed Go 278, LibreSpeed PHP 281, LibreSpeed Rust 280, OpenSpeedTest 275. 160 ms ping, Chrome, Upload, Mbit/s: Graphite Meter 268, LibreSpeed Go 229, LibreSpeed PHP 237, LibreSpeed Rust 237, OpenSpeedTest 282. 160 ms ping, Firefox, Download, Mbit/s: Graphite Meter 285, LibreSpeed Go 276, LibreSpeed PHP 284, LibreSpeed Rust 288, OpenSpeedTest 267. 160 ms ping, Firefox, Upload, Mbit/s: Graphite Meter 270, LibreSpeed Go 245, LibreSpeed PHP 232, LibreSpeed Rust 229, OpenSpeedTest 281. Line shared with another transfer, Chrome, Download, Mbit/s: Graphite Meter 84, LibreSpeed Go 79, LibreSpeed PHP 79, LibreSpeed Rust 79, OpenSpeedTest 82. Line shared with another transfer, Chrome, Upload, Mbit/s: Graphite Meter 84, LibreSpeed Go 74, LibreSpeed PHP 73, LibreSpeed Rust 73, OpenSpeedTest 84. Line shared with another transfer, Firefox, Download, Mbit/s: Graphite Meter 82, LibreSpeed Go 81, LibreSpeed PHP 81, LibreSpeed Rust 81, OpenSpeedTest 82. Line shared with another transfer, Firefox, Upload, Mbit/s: Graphite Meter 83, LibreSpeed Go 74, LibreSpeed PHP 74, LibreSpeed Rust 73, OpenSpeedTest 84" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-speed-10-gigabit-dark.png">
-  <img src="./chart-speed-10-gigabit-light.png" alt="How much of a 10 Gbit/s line do they reach in Chrome? Download / Upload, Gbit/s: Graphite Meter 9.6 / 7.5; LibreSpeed (Go) 9.4 / 7.4; LibreSpeed (PHP) 9.4 / 7.3; LibreSpeed (Rust) 9.4 / 7.4; OpenSpeedTest 9.0 / 7.7; iperf3 (reference) 9.6 / 9.6." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./agreement-dark.svg">
+  <img src="./agreement-light.svg" alt="Reported speed and latency. Reported speed on a 1 Gbit/s line, Chrome, Download: Graphite Meter 0.02, LibreSpeed Go 0.26, LibreSpeed PHP 0.26, LibreSpeed Rust 0.25, OpenSpeedTest 0.12. Reported speed on a 1 Gbit/s line, Chrome, Upload: Graphite Meter 0.10, LibreSpeed Go 0.51, LibreSpeed PHP 1.20, LibreSpeed Rust 0.57, OpenSpeedTest 0.46. Reported speed on a 1 Gbit/s line, Firefox, Download: Graphite Meter 0.04, LibreSpeed Go 2.24, LibreSpeed PHP 1.98, LibreSpeed Rust 2.20, OpenSpeedTest 0.19. Reported speed on a 1 Gbit/s line, Firefox, Upload: Graphite Meter 0.10 (clear lead), LibreSpeed Go 3.92, LibreSpeed PHP 4.54, LibreSpeed Rust 4.33, OpenSpeedTest 1.39. Upload with a long queue, Chrome: Graphite Meter 0.12, LibreSpeed Go 4.70, LibreSpeed PHP 1.69, LibreSpeed Rust 5.11, OpenSpeedTest 1.71. Upload with a long queue, Firefox: Graphite Meter 0.18, LibreSpeed Go 3.27, LibreSpeed PHP 3.23, LibreSpeed Rust 1.82, OpenSpeedTest 2.22. Idle latency, Chrome: Graphite Meter 0.0, LibreSpeed Go −0.1, LibreSpeed PHP +0.1, LibreSpeed Rust −0.1, OpenSpeedTest −0.1. Idle latency, Firefox: Graphite Meter −0.2, LibreSpeed Go +0.8, LibreSpeed PHP +1.3, LibreSpeed Rust +1.1, OpenSpeedTest 0.0" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-accuracy-dark.png">
-  <img src="./chart-accuracy-light.png" alt="How far is the upload result from the real speed? In Chrome / In Firefox, %: Graphite Meter +0.1 % / +0.1 %; LibreSpeed (Go) -0.5 % / -4.1 %; LibreSpeed (PHP) -1.3 % / -4.6 %; LibreSpeed (Rust) -0.7 % / -4.3 %; OpenSpeedTest -0.4 % / -1.3 %." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./server-dark.svg">
+  <img src="./server-light.svg" alt="Server CPU and memory. Server CPU, HTTP/1.1, no encryption, Download, CPU s per GB: Graphite Meter 0.06 (clear lead), LibreSpeed Go 0.25, LibreSpeed PHP 0.29, LibreSpeed Rust 0.20, OpenSpeedTest 0.11. Server CPU, HTTP/1.1, no encryption, Upload, CPU s per GB: Graphite Meter 0.06 (clear lead), LibreSpeed Go 3.55, LibreSpeed PHP 3.56, LibreSpeed Rust 2.57, OpenSpeedTest 2.90. Server CPU, HTTP/2, TLS, Download, CPU s per GB: Graphite Meter 0.81, LibreSpeed Go 1.15, OpenSpeedTest 0.90. Server CPU, HTTP/2, TLS, Upload, CPU s per GB: Graphite Meter 4.22, LibreSpeed Go 4.37, OpenSpeedTest 4.23. Server CPU, HTTP/1.1 behind nginx, nginx included, Download, CPU s per GB: Graphite Meter 0.51 (clear lead), LibreSpeed PHP 2.30, OpenSpeedTest 1.66. Server CPU, HTTP/1.1 behind nginx, nginx included, Upload, CPU s per GB: Graphite Meter 4.58, LibreSpeed PHP 3.99, OpenSpeedTest 3.94. Server memory, direct, : Graphite Meter 15 (clear lead), LibreSpeed Go 48, LibreSpeed PHP 78, LibreSpeed Rust 22, OpenSpeedTest 29. Server memory behind nginx, : Graphite Meter 40 (clear lead), LibreSpeed PHP 622, OpenSpeedTest 218" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-loss-light-dark.png">
-  <img src="./chart-loss-light-light.png" alt="How much gets through when 0.1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 74 / 78; LibreSpeed (Go) 61 / 46; LibreSpeed (PHP) 62 / 35; LibreSpeed (Rust) 62 / 53; OpenSpeedTest 79 / 76; iperf3 (reference) 51 / 46." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./browser-dark.svg">
+  <img src="./browser-light.svg" alt="Browser CPU. 100 Mbit/s line, Chrome, Whole test, CPU s: Graphite Meter 8.5, LibreSpeed Go 7.4, LibreSpeed PHP 7.6, LibreSpeed Rust 7.8, OpenSpeedTest 15.5. 100 Mbit/s line, Chrome, Per GB transferred, CPU s: Graphite Meter 51.5, LibreSpeed Go 37.8, LibreSpeed PHP 38.8, LibreSpeed Rust 39.8, OpenSpeedTest 45.1. 100 Mbit/s line, Firefox, Whole test, CPU s: Graphite Meter 13.3, LibreSpeed Go 9.0, LibreSpeed PHP 9.1, LibreSpeed Rust 9.2, OpenSpeedTest 22.0. 100 Mbit/s line, Firefox, Per GB transferred, CPU s: Graphite Meter 79.9, LibreSpeed Go 47.6, LibreSpeed PHP 47.8, LibreSpeed Rust 47.9, OpenSpeedTest 63.8. 1 Gbit/s line, Chrome, Whole test, CPU s: Graphite Meter 15.0, LibreSpeed Go 14.5, LibreSpeed PHP 14.6, LibreSpeed Rust 14.7, OpenSpeedTest 29.4. 1 Gbit/s line, Chrome, Per GB transferred, CPU s: Graphite Meter 9.4, LibreSpeed Go 7.8, LibreSpeed PHP 7.8, LibreSpeed Rust 8.1, OpenSpeedTest 8.7. 1 Gbit/s line, Firefox, Whole test, CPU s: Graphite Meter 19.1, LibreSpeed Go 16.6, LibreSpeed PHP 16.6, LibreSpeed Rust 16.6, OpenSpeedTest 37.0. 1 Gbit/s line, Firefox, Per GB transferred, CPU s: Graphite Meter 12.0, LibreSpeed Go 9.6, LibreSpeed PHP 9.7, LibreSpeed Rust 9.8, OpenSpeedTest 11.1. No limit, Chrome, Whole test, CPU s: Graphite Meter 46.2, LibreSpeed Go 27.8, LibreSpeed PHP 28.0, LibreSpeed Rust 28.2, OpenSpeedTest 50.3. No limit, Chrome, Per GB transferred, CPU s: Graphite Meter 1.3 (clear lead), LibreSpeed Go 1.6, LibreSpeed PHP 1.7, LibreSpeed Rust 1.7, OpenSpeedTest 1.7. No limit, Firefox, Whole test, CPU s: Graphite Meter 46.5, LibreSpeed Go 32.0, LibreSpeed PHP 32.0, LibreSpeed Rust 32.3, OpenSpeedTest 53.9. No limit, Firefox, Per GB transferred, CPU s: Graphite Meter 2.2 (clear lead), LibreSpeed Go 3.9, LibreSpeed PHP 3.9, LibreSpeed Rust 3.9, OpenSpeedTest 3.4" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-loss-heavy-dark.png">
-  <img src="./chart-loss-heavy-light.png" alt="How much gets through when 1 % of packets get lost? Download / Upload, Mbit/s: Graphite Meter 19.2 / 18.7; LibreSpeed (Go) 16.1 / 9.6; LibreSpeed (PHP) 15.7 / 9.6; LibreSpeed (Rust) 16.7 / 9.8; OpenSpeedTest 19.1 / 19.6; iperf3 (reference) 12.3 / 12.8." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./http-dark.svg">
+  <img src="./http-light.svg" alt="HTTP versions. 10 Gbit/s line, HTTP/1.1, no encryption, Download, Gbit/s: Graphite Meter 9.6, LibreSpeed Go 9.4, LibreSpeed PHP 9.4, LibreSpeed Rust 9.4, OpenSpeedTest 9.0. 10 Gbit/s line, HTTP/1.1, no encryption, Upload, Gbit/s: Graphite Meter 7.6, LibreSpeed Go 7.4, LibreSpeed PHP 7.3, LibreSpeed Rust 7.4, OpenSpeedTest 7.8. 10 Gbit/s line, HTTP/2, TLS, Download, Gbit/s: Graphite Meter 5.8, LibreSpeed Go 5.1, OpenSpeedTest 5.3. 10 Gbit/s line, HTTP/2, TLS, Upload, Gbit/s: Graphite Meter 4.3, LibreSpeed Go 3.1, OpenSpeedTest 4.3. 10 Gbit/s line, HTTP/3, TLS, Download, Gbit/s: Graphite Meter 2.3. 10 Gbit/s line, HTTP/3, TLS, Upload, Gbit/s: Graphite Meter 2.0. 10 Gbit/s line, WebTransport, TLS, Download, Gbit/s: Graphite Meter 2.4. 10 Gbit/s line, WebTransport, TLS, Upload, Gbit/s: Graphite Meter 1.6. 0.1 % packet loss, HTTP/1.1, no encryption, Download, Mbit/s: Graphite Meter 77, LibreSpeed Go 64, LibreSpeed PHP 65, LibreSpeed Rust 65, OpenSpeedTest 82. 0.1 % packet loss, HTTP/1.1, no encryption, Upload, Mbit/s: Graphite Meter 81, LibreSpeed Go 48, LibreSpeed PHP 37, LibreSpeed Rust 56, OpenSpeedTest 80. 0.1 % packet loss, HTTP/2, TLS, Download, Mbit/s: Graphite Meter 12, LibreSpeed Go 11, OpenSpeedTest 12. 0.1 % packet loss, HTTP/2, TLS, Upload, Mbit/s: Graphite Meter 13, LibreSpeed Go 12, OpenSpeedTest 13. 0.1 % packet loss, HTTP/3, TLS, Download, Mbit/s: Graphite Meter 79. 0.1 % packet loss, HTTP/3, TLS, Upload, Mbit/s: Graphite Meter 23. 0.1 % packet loss, WebTransport, TLS, Download, Mbit/s: Graphite Meter 83. 0.1 % packet loss, WebTransport, TLS, Upload, Mbit/s: Graphite Meter 597" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-cpu-dark.png">
-  <img src="./chart-server-cpu-light.png" alt="How much work does the server have to do? Download / Upload, s/GB: Graphite Meter 0.06 / 0.06; LibreSpeed (Go) 0.25 / 3.55; LibreSpeed (PHP) 0.29 / 3.56; LibreSpeed (Rust) 0.20 / 2.57; OpenSpeedTest 0.11 / 2.90; iperf3 (reference) 0.20 / 2.76." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./terminal-dark.svg">
+  <img src="./terminal-light.svg" alt="Terminal clients. No limit, Download, Gbit/s: Graphite Meter 114 (clear lead), … over HTTP/2 15, … over HTTP/3 6, LibreSpeed CLI 28, iperf3 32. No limit, Upload, Gbit/s: Graphite Meter 209 (clear lead), … over HTTP/2 14, … over HTTP/3 7, LibreSpeed CLI 18, iperf3 61. 10 Gbit/s line, Download, Gbit/s: Graphite Meter 9.6, … over HTTP/2 9.1, … over HTTP/3 5.9, LibreSpeed CLI 9.6, iperf3 9.6. 10 Gbit/s line, Upload, Gbit/s: Graphite Meter 9.6, … over HTTP/2 9.6, … over HTTP/3 7.1, LibreSpeed CLI 8.4, iperf3 9.6. 0.1 % packet loss, Download, Mbit/s: Graphite Meter 79, … over HTTP/2 13, … over HTTP/3 99, LibreSpeed CLI 40, iperf3 53. 0.1 % packet loss, Upload, Mbit/s: Graphite Meter 79, … over HTTP/2 12, … over HTTP/3 110, LibreSpeed CLI 39, iperf3 48" width="100%">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-cpu-nginx-dark.png">
-  <img src="./chart-server-cpu-nginx-light.png" alt="How much work is it behind an nginx reverse proxy? Download / Upload, s/GB: Graphite Meter 0.51 / 4.58; LibreSpeed (PHP) 2.30 / 3.99; OpenSpeedTest 1.66 / 3.94." width="700">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-server-memory-dark.png">
-  <img src="./chart-server-memory-light.png" alt="How much memory does the server need? 100 Mbit/s line / 1 Gbit/s line, MB: Graphite Meter 8.2 / 14.9; LibreSpeed (Go) 33.7 / 47.9; LibreSpeed (PHP) 64.2 / 78.5; LibreSpeed (Rust) 8.3 / 22.4; OpenSpeedTest 11.5 / 29.2; iperf3 (reference) 5.6 / 19.1." width="700">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./chart-browser-cpu-dark.png">
-  <img src="./chart-browser-cpu-light.png" alt="How hard does each test make Chrome work? 100 Mbit/s line / No speed limit, s/GB: Graphite Meter 51.5 / 1.30; LibreSpeed (Go) 37.8 / 1.65; LibreSpeed (PHP) 38.8 / 1.66; LibreSpeed (Rust) 39.8 / 1.70; OpenSpeedTest 45.1 / 1.73." width="700">
+  <source media="(prefers-color-scheme: dark)" srcset="./history-dark.svg">
+  <img src="./history-light.svg" alt="Every published run in Chrome." width="100%">
 </picture>
 
 ## Tested versions
@@ -174,25 +164,25 @@ Graphite Meter’s same-pass upload difference from OpenSpeedTest in Chrome was 
 
 ### Matched 1 Gbit/s agreement
 
-Signed percentage differences from iperf3 on the same VM and pass. Each cell shows the median [25th, 75th percentile] and number of VMs after reducing the matched pass differences within each VM. Tests ran sequentially. App and iperf3 start times were a median of 3.1 minutes apart (maximum 9.8).
+Signed percentage differences from iperf3 on the same VM and pass. Each cell shows the median [25th, 75th percentile] and number of VMs after reducing the matched pass differences within each VM. The absolute difference is the median over all tests without the sign. Tests ran sequentially. App and iperf3 start times were a median of 3.1 minutes apart (maximum 9.8).
 
-| Tool or client | Download difference (%) | Upload difference (%) |
-| --- | ---: | ---: |
-| Graphite Meter · Chrome | **0.0** [0.0, 0.0] (n=15) | +0.1 [+0.1, +0.1] (n=15) |
-| Graphite Meter without loaded latency · Chrome | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
-| LibreSpeed (Go) · Chrome | -0.2 [-0.3, -0.2] (n=15) | -0.5 [-0.8, -0.3] (n=15) |
-| LibreSpeed (PHP) · Chrome | -0.2 [-0.3, 0.0] (n=15) | -1.3 [-1.8, -0.9] (n=15) |
-| LibreSpeed (Rust) · Chrome | -0.3 [-0.4, -0.2] (n=15) | -0.7 [-1.5, -0.3] (n=15) |
-| OpenSpeedTest · Chrome | -0.1 [-0.2, -0.1] (n=15) | -0.4 [-0.6, -0.2] (n=15) |
-| Graphite Meter · Firefox | **0.0** [0.0, 0.0] (n=15) | **+0.1** [0.0, +0.1] (n=15) |
-| Graphite Meter without loaded latency · Firefox | **0.0** [0.0, 0.0] (n=15) | **+0.1** [0.0, +0.1] (n=15) |
-| LibreSpeed (Go) · Firefox | -1.9 [-4.4, -1.4] (n=15) | -4.1 [-4.8, -3.2] (n=15) |
-| LibreSpeed (PHP) · Firefox | -1.4 [-3.3, -1.2] (n=15) | -4.6 [-5.1, -3.7] (n=15) |
-| LibreSpeed (Rust) · Firefox | -2.0 [-3.4, -1.1] (n=15) | -4.3 [-5.5, -3.6] (n=15) |
-| OpenSpeedTest · Firefox | -0.2 [-0.3, 0.0] (n=15) | -1.3 [-1.7, -1.0] (n=15) |
-| Graphite Meter Terminal | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, +0.1] (n=15) |
-| Graphite Meter Terminal without loaded latency | **0.0** [0.0, 0.0] (n=15) | **0.0** [0.0, 0.0] (n=15) |
-| LibreSpeed CLI | -1.7 [-1.9, -1.4] (n=15) | -8.7 [-9.1, -8.6] (n=15) |
+| Tool or client | Download signed difference (%) | Download median absolute difference (%) | Download tests within 1 % | Upload signed difference (%) | Upload median absolute difference (%) | Upload tests within 1 % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 0.0 [0.0, 0.0] (n=15) | 0.02 | 30/30 | +0.1 [+0.1, +0.1] (n=15) | 0.10 | 30/30 |
+| Graphite Meter without loaded latency · Chrome | 0.0 [0.0, 0.0] (n=15) | 0.03 | 30/30 | 0.0 [0.0, +0.1] (n=15) | 0.06 | 30/30 |
+| LibreSpeed (Go) · Chrome | -0.2 [-0.3, -0.2] (n=15) | 0.26 | 30/30 | -0.5 [-0.8, -0.3] (n=15) | 0.51 | 23/30 |
+| LibreSpeed (PHP) · Chrome | -0.2 [-0.3, 0.0] (n=15) | 0.26 | 30/30 | -1.3 [-1.8, -0.9] (n=15) | 1.20 | 11/30 |
+| LibreSpeed (Rust) · Chrome | -0.3 [-0.4, -0.2] (n=15) | 0.25 | 30/30 | -0.7 [-1.5, -0.3] (n=15) | 0.57 | 20/30 |
+| OpenSpeedTest · Chrome | -0.1 [-0.2, -0.1] (n=15) | 0.12 | 30/30 | -0.4 [-0.6, -0.2] (n=15) | 0.46 | 26/30 |
+| Graphite Meter · Firefox | 0.0 [0.0, 0.0] (n=15) | 0.04 | 30/30 | +0.1 [0.0, +0.1] (n=15) | 0.10 | 30/30 |
+| Graphite Meter without loaded latency · Firefox | 0.0 [0.0, 0.0] (n=15) | 0.03 | 30/30 | +0.1 [0.0, +0.1] (n=15) | 0.11 | 30/30 |
+| LibreSpeed (Go) · Firefox | -1.9 [-4.4, -1.4] (n=15) | 2.24 | 7/30 | -4.1 [-4.8, -3.2] (n=15) | 3.92 | 0/30 |
+| LibreSpeed (PHP) · Firefox | -1.4 [-3.3, -1.2] (n=15) | 1.98 | 10/30 | -4.6 [-5.1, -3.7] (n=15) | 4.54 | 0/30 |
+| LibreSpeed (Rust) · Firefox | -2.0 [-3.4, -1.1] (n=15) | 2.20 | 11/30 | -4.3 [-5.5, -3.6] (n=15) | 4.33 | 0/30 |
+| OpenSpeedTest · Firefox | -0.2 [-0.3, 0.0] (n=15) | 0.19 | 30/30 | -1.3 [-1.7, -1.0] (n=15) | 1.39 | 9/30 |
+| Graphite Meter Terminal | 0.0 [0.0, 0.0] (n=15) | 0.02 | 30/30 | 0.0 [0.0, +0.1] (n=15) | 0.04 | 30/30 |
+| Graphite Meter Terminal without loaded latency | 0.0 [0.0, 0.0] (n=15) | 0.02 | 30/30 | 0.0 [0.0, 0.0] (n=15) | 0.03 | 30/30 |
+| LibreSpeed CLI | -1.7 [-1.9, -1.4] (n=15) | 1.49 | 0/30 | -8.7 [-9.1, -8.6] (n=15) | 8.74 | 0/30 |
 
 ### Unshaped throughput and client CPU
 
@@ -200,7 +190,7 @@ Unshaped runs remove the rate limit and artificial delay, with offloads enabled.
 server one vCPU and the client two. The tool, client, server and VM can all affect the observed rate.
 These are single-test results on a virtual link. Production capacity also depends on the network and
 simultaneous demand.
-Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. The chart therefore shows what crossed the line from second 4 to 6 of every download. The uploads are the reported speeds.
+Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. The charts therefore show what crossed the line from second 4 to 6 of every transfer.
 Each maximum is the fastest retained pass in that direction. The two maxima can come from different passes. Client CPU divides browser process-tree CPU (browser rows) or container cgroup CPU (native rows, where recorded) by total shaper GB.
 
 | Tool or client | Median down / up (Gbit/s) | Max down / up (Gbit/s) | Client CPU (s/GB) |
