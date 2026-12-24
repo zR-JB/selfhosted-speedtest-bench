@@ -56,7 +56,7 @@ differ between tools. Server CPU and memory include nginx.
 - Client, shaper and server each have their own CPU cores on the four-core machines, including the cores that receive packets.
 - Browsers run with a window under Xvfb and a fresh profile per test.
 - Every machine runs all lines twice, the second time with the tools in reverse order.
-- A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows on the lines without loss from 100 Mbit/s to 10 Gbit/s, behind nginx and with the long queue.
+- A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows on the plain 100 Mbit/s, 1 Gbit/s and 10 Gbit/s lines, behind nginx and with the long queue.
 - The bench runs monthly and when a pinned version changes. A [smoke test](.github/workflows/smoke.yml) runs first, and the report is [published automatically](.github/workflows/publish-report.yml).
 
 All lines are in [`scenarios.json`](scenarios.json), the code that starts and reads each tool is in [`bench/driver/adapters`](bench/driver/adapters).
