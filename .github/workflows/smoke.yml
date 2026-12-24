@@ -72,12 +72,12 @@ jobs:
           node --test bench/test.js
       - name: Verify report renderer on latest archive
         run: |
-          python3 -m pip install --quiet --only-binary=:all: matplotlib
           python3 -m py_compile bench/*.py
+          python3 bench/test_overview.py
           latest=$(ls -d results/*-ci-run-* | sort | tail -n 1)
           run_id=${latest##*-ci-run-}
-          rm results/history-*.png "$latest"/*.png
+          rm "$latest"/*.svg
           python3 bench/report.py "$run_id" --from-archive --rerender
-          grep -oE 'results/[^" ]+\.png' README.md | while read -r image; do
+          grep -oE 'results/[^" ]+\.svg' README.md | while read -r image; do
             test -s "$image"
           done
