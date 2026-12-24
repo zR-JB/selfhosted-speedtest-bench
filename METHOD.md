@@ -11,10 +11,10 @@
 | Difference from iperf3 | The speed a tool reports against the speed iperf3 reports on the same machine in the same pass. The number is the median over all tests of the difference without its sign, so readings above and below iperf3 do not cancel out. Dots and marks keep the sign. iperf3 runs before or after the tool, not at the same moment. |
 | Idle latency | Reported latency minus the lowest of ten pings before the pass. |
 | Latency under load | Reported latency minus that ping and the median queue delay, which the bench samples every 100 ms. Only possible on the line with the fixed queue. |
-| Server CPU | CPU seconds of the server container during a transfer, per GB on its interface in both directions. Behind nginx it includes nginx. Kernel time for network interrupts is not counted. |
+| Server CPU | CPU seconds of the server container during a transfer, per GB on its interface in both directions. Behind nginx it includes nginx, and has no value if either counter cannot be read. Kernel time for network interrupts is not counted. |
 | Server memory | `memory.peak` of the container. Behind nginx it is the sum of both peaks. |
 | Browser CPU | CPU seconds of all browser processes for the whole test, per GB on the line. |
-| CPU for a whole test | Browser plus server CPU, added up for each test, then the median per machine and over the machines. Shown per test and per GB on the line in the detailed report. A test with any missing value is left out. |
+| CPU for a whole test | Browser plus server CPU, added up within each test. Per GB is that sum divided by the GB the same test moved on the line. Then the median per machine and the plain median over the machines, without the weighting by CPU model that the charts use. In the detailed report. A test with any missing value is left out. |
 | Own share | Speed of the tool's own traffic on a line it shares with one other TCP transfer. More is not better. |
 
 On 22.12.2026 the simulated network moved to its own CPU cores ([#31](https://github.com/zR-JB/selfhosted-speedtest-bench/pull/31)). Speed and CPU values

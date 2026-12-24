@@ -214,7 +214,7 @@ def rate(field, divisor=1):
 def phase_cpu(direction):
     def per_gb(row):
         phase = row.get("serverPhases", {}).get(direction, {})
-        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") else None
+        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") and "cpuSeconds" in phase else None
     return per_gb
 
 
@@ -430,8 +430,8 @@ def cost_table(scenario, suffix=""):
     rows = []
     for client in [(f"{tool}{suffix}", browser) for browser in ("chrome", "firefox") for tool in DEFAULTS]:
         if this["attempts"][scenario, client]:
-            valid = sum(history.whole_test(row) is not None for row in groups[scenario, client])
-            values = [point(measure(scenario, client, lambda row, at=at: (history.whole_test(row) or [None] * 6)[at])) for at in range(6)]
+            valid, values = history.whole_test_medians(this, scenario, client)
+            values = values or [None] * 6
             label = f"{TOOLS[client[0].removesuffix(suffix)]} · {client[1].capitalize()}"
             rows.append([label, f"{valid}/{this['attempts'][scenario, client]}", number(values[0]), *(number(value, 2) for value in values[1:])])
     return table(["Tool", "Tests", "Length (s)", "Link (GB)", "Browser CPU (s)", "Server CPU (s)", "Both per test (CPU s)", "Both per link GB (CPU s)"], rows)
@@ -553,9 +553,10 @@ latency_method = """The idle baseline is the minimum of ten ICMP pings before ea
 probes can include additional protocol and processing time. On the FIFO path, the loaded estimate adds the
 same run’s median queue delay to that baseline. The app and queue sampler use distinct timing windows. Fair queuing can put
 probe traffic in a separate queue, so fq_codel runs lack a loaded-latency reference."""
-cost_method = """Both CPU values, the bytes and the ratio are added up for each test first. The table then shows the median of up to two
-passes on each machine, and the plain median over the machines. Medians of parts therefore do not add up exactly to the median of both.
-The CPU charts give five CPU models equal weight instead, so their values differ from these.
+cost_method = """Browser and server CPU are added up within each test, and that sum is divided by the same test's link GB. The table then shows
+the median of up to two passes on each machine, and the plain median over the machines. The columns are separate medians, so adding or
+dividing them does not give the last two exactly.
+Every machine counts once here. The CPU charts give five CPU models equal weight instead, so their values differ from these.
 “Tests” counts completed tests with every value, out of all tests kept. A test with a missing value is left out of the whole row.
 
 Link GB are decimal and count both directions on the line, packet headers included. Length and browser CPU run from the open browser to the

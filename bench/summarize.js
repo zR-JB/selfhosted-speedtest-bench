@@ -86,7 +86,7 @@ for (let scenario of scenarios) {
     const gb = (run) => (run.linkBytes.down + run.linkBytes.up) / 1e9;
     for (const group of groups.values())
       out(
-        `| ${label(group[0])} | ${completed(group).length}/${group.length} | ${spread(group, (r) => r.reported.downloadMbit)} | ${spread(group, (r) => r.reported.uploadMbit)} | ${fmt(pick(group, (r) => r.serverCpuSeconds / gb(r)), 2)} | ${fmt(pick(group, (r) => r.serverMemoryPeakBytes / 1e6), 0)} | ${fmt(pick(group, (r) => (r.reported.browserCpuSeconds ?? r.reported.clientCpuSeconds ?? NaN) / gb(r)), 2)} |`,
+        `| ${label(group[0])} | ${completed(group).length}/${group.length} | ${spread(group, (r) => r.reported.downloadMbit)} | ${spread(group, (r) => r.reported.uploadMbit)} | ${fmt(pick(group, (r) => (r.serverCpuSeconds ?? NaN) / gb(r)), 2)} | ${fmt(pick(group, (r) => (r.serverMemoryPeakBytes ?? NaN) / 1e6), 0)} | ${fmt(pick(group, (r) => (r.reported.browserCpuSeconds ?? r.reported.clientCpuSeconds ?? NaN) / gb(r)), 2)} |`,
       );
     continue;
   }

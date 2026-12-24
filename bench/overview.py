@@ -40,7 +40,7 @@ def idle_error(row):
 def server_cpu(direction):
     def per_gb(row):
         phase = (row.get("serverPhases") or {}).get(direction) or {}
-        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") else None
+        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") and "cpuSeconds" in phase else None
     return per_gb
 
 
@@ -108,6 +108,8 @@ class Overview:
         return self.clear(scenario, clients, size, lambda client: history.distance(self.run, scenario, client, field), lambda own, other: other - own, CLOSER)
 
     def number(self, value, digits, signed=False):
+        if value is None:
+            return "—"
         text = f"{value:{'+' if signed else ''},.{digits}f}"
         return (text if any(digit in text for digit in "123456789") else text.lstrip("+-")).replace("-", "−")
 
@@ -199,7 +201,7 @@ def trend(view, title, detail, scenario, metric, digits):
               else history.standardised(runs, scenario, client, metric) for client in CHROME}
     split = next((index for index, run in enumerate(runs) if run["day"] >= SPLIT), None)
     return charts.Lines(title, detail, [datetime.fromisoformat(run["day"]).strftime("%d.%m.") for run in runs], split,
-                        [(label, client[0], series[client], view.number(series[client][-1], digits)) for client, label in CHROME.items()])
+                        [(label, client[0], series[client], view.number(series[client][-1], digits)) for client, label in CHROME.items() if any(value is not None for value in series[client])])
 
 
 def build(runs, position, folder):

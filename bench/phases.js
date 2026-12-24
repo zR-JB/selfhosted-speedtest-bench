@@ -45,11 +45,12 @@ for (const scenario of scenarios) {
   console.log(`| --- | --- | --- | --- |${hasSteady ? " --- | --- |" : ""} --- | --- |${interfaceRate ? " --- | --- |" : ""}`);
   for (const group of Map.groupBy(mine, (run) => `${run.tool}|${run.browser}`).values()) {
     const phases = group.map((run) => run.serverPhases);
-    const perGb = (phase) => phases.map((p) => (p[phase].bytes ? p[phase].cpuSeconds / (p[phase].bytes / 1e9) : NaN));
-    const steadyPerGb = (phase) => phases.map((p) => (p[phase].steadyBytes ? p[phase].steadyCpuSeconds / (p[phase].steadyBytes / 1e9) : NaN));
-    const total = (p) => p.down.cpuSeconds + p.up.cpuSeconds + p.other.cpuSeconds;
-    const others = phases.map((p) => p.other.cpuSeconds);
-    const shares = phases.map((p) => p.other.cpuSeconds / total(p));
+    const cpu = (p, phase) => p[phase].cpuSeconds ?? NaN;
+    const perGb = (phase) => phases.map((p) => (p[phase].bytes ? cpu(p, phase) / (p[phase].bytes / 1e9) : NaN));
+    const steadyPerGb = (phase) => phases.map((p) => (p[phase].steadyBytes ? (p[phase].steadyCpuSeconds ?? NaN) / (p[phase].steadyBytes / 1e9) : NaN));
+    const total = (p) => cpu(p, "down") + cpu(p, "up") + cpu(p, "other");
+    const others = phases.map((p) => cpu(p, "other"));
+    const shares = phases.map((p) => cpu(p, "other") / total(p));
     const rate = (phase) => spread(phases.map((p) => 0.008 * p[phase].directionBytes / p[phase].milliseconds), 1);
     const steady = hasSteady ? ` ${spread(steadyPerGb("down"), 3)} | ${spread(steadyPerGb("up"), 3)} |` : "";
     const extra = interfaceRate ? ` ${rate("down")} | ${rate("up")} |` : "";

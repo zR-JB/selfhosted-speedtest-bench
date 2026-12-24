@@ -142,7 +142,7 @@ class Dots:
             canvas.text(at(tick), bottom + 20, _number(tick, signed), 12, "soft", "middle")
         for middle, tool, cell in rows:
             if not cell:
-                canvas.text(left + 8, middle + 5, "not tested", 13, "soft")
+                canvas.text(left + 8, middle + 5, "no value", 13, "soft")
                 continue
             if not column.log and not signed:
                 canvas.box(left, middle - 7, max(at(cell.value) - left, 1), 14, tool, 2, 0.26)
@@ -238,7 +238,7 @@ class Lines:
                 if len(points) > 1:
                     canvas.line(points, tool, 2.2)
                 canvas.dots(points, tool, 5.4)
-        ends = sorted([up(values[-1]), label, tool, text] for label, tool, values, text in self.series)
+        ends = sorted([up(next(value for value in reversed(values) if value is not None)), label, tool, text] for label, tool, values, text in self.series)
         spots = [end[0] for end in ends]
         for index in range(1, len(spots)):
             spots[index] = max(spots[index], spots[index - 1] + 19)

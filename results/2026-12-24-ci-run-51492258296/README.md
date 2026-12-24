@@ -272,9 +272,10 @@ Absolute server CPU time for the complete 1 Gbit/s test and each transfer phase.
 
 ### CPU for a whole test
 
-Both CPU values, the bytes and the ratio are added up for each test first. The table then shows the median of up to two
-passes on each machine, and the plain median over the machines. Medians of parts therefore do not add up exactly to the median of both.
-The CPU charts give five CPU models equal weight instead, so their values differ from these.
+Browser and server CPU are added up within each test, and that sum is divided by the same test's link GB. The table then shows
+the median of up to two passes on each machine, and the plain median over the machines. The columns are separate medians, so adding or
+dividing them does not give the last two exactly.
+Every machine counts once here. The CPU charts give five CPU models equal weight instead, so their values differ from these.
 “Tests” counts completed tests with every value, out of all tests kept. A test with a missing value is left out of the whole row.
 
 Link GB are decimal and count both directions on the line, packet headers included. Length and browser CPU run from the open browser to the

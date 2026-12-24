@@ -402,8 +402,19 @@ export async function serverCgroup(name = C.server) {
   const stat = await read("cpu.stat");
   const peak = await read("memory.peak");
   return {
-    cpuUsec: stat ? Number(/usage_usec (\d+)/.exec(stat)[1]) : null,
-    memoryPeakBytes: peak ? Number(peak) : null,
+    cpuUsec: Number(/usage_usec (\d+)/.exec(stat ?? "")?.[1] ?? NaN),
+    memoryPeakBytes: peak ? Number(peak) : NaN,
+  };
+}
+
+// The server side's use between two snapshots of the same cgroups. One unreadable or restarted counter makes the total
+// null, since a sum over the others would pass for a cheaper server.
+export function serverUsage(before, after) {
+  const sum = (values) => (values.every((value) => value >= 0) ? values.reduce((a, b) => a + b, 0) : null);
+  const cpuUsec = sum(after.map((side, i) => side.cpuUsec - before[i].cpuUsec));
+  return {
+    serverCpuSeconds: cpuUsec == null ? null : cpuUsec / 1e6,
+    serverMemoryPeakBytes: sum(after.map((side) => side.memoryPeakBytes)),
   };
 }
 
@@ -489,16 +500,19 @@ function secondBytes(samples, blocks, column) {
 }
 
 /** CPU seconds and bytes of each phase; down is what the server side sent, up what it received. */
+// A phase with an unreadable or restarted CPU counter has NaN CPU seconds, which JSON stores as null.
 export function serverPhases(samples) {
   const intervals = [];
-  for (let i = 1; i < samples.length; i++) {
-    const [t0, user0, sys0, rx0, tx0] = samples[i - 1];
-    const [t1, user1, sys1, rx1, tx1] = samples[i];
-    if ([user0, sys0, rx0, tx0, user1, sys1, rx1, tx1].includes(null) || t1 <= t0) continue;
+  const known = samples.filter(([, , , rx, tx]) => rx != null && tx != null);
+  for (let i = 1; i < known.length; i++) {
+    const [t0, user0, sys0, rx0, tx0] = known[i - 1];
+    const [t1, user1, sys1, rx1, tx1] = known[i];
+    if (t1 <= t0) continue;
     const [rx, tx, floor] = [rx1 - rx0, tx1 - tx0, MIN_BYTES_PER_MS * (t1 - t0)];
     const direction = tx > DOMINANT * rx && tx >= floor ? "down" : rx > DOMINANT * tx && rx >= floor ? "up" : "other";
     if (rx < 0 || tx < 0) continue;
-    intervals.push({ direction, cpu: (user1 - user0 + sys1 - sys0) / 1e6, rx, tx, t0, t1, ms: t1 - t0 });
+    const usec = [user0, sys0, user1, sys1].includes(null) ? NaN : user1 - user0 + sys1 - sys0;
+    intervals.push({ direction, cpu: usec >= 0 ? usec / 1e6 : NaN, rx, tx, t0, t1, ms: t1 - t0 });
   }
   const phaseTotals = () => ({ cpuSeconds: 0, bytes: 0, directionBytes: 0, milliseconds: 0, steadyCpuSeconds: 0, steadyBytes: 0 });
   const split = { down: phaseTotals(), up: phaseTotals(), other: phaseTotals() };

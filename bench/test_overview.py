@@ -76,10 +76,13 @@ class WholeTest(unittest.TestCase):
         self.assertEqual(history.whole_test(self.ROW), (18, 4, 6, 2, 8, 2))
         other = self.ROW | {"rep": 2, "serverCpuSeconds": 14, "linkBytes": {"down": 1e9, "up": 1e9}}
         run = {"cells": {("s", A): [self.ROW, other]}}
-        self.assertEqual(history.by_vm(run, "s", A, lambda row: history.whole_test(row)[5]), {1: 6})
+        self.assertEqual(history.whole_test_medians(run, "s", A), (2, [18, 3, 6, 8, 14, 6]))
+        run["cells"]["s", A] += [self.ROW | {"job": 2}, self.ROW | {"job": 3, "serverCpuSeconds": None}]
+        self.assertEqual(history.whole_test_medians(run, "s", A), (3, [18, 3.5, 6, 5, 11, 4]))
+        self.assertEqual(history.whole_test_medians({"cells": {("s", A): []}}, "s", A), (0, []))
 
     def test_missing_part(self):
-        for change in ({"serverCpuSeconds": None}, {"serverCpuSeconds": 0}, {"linkBytes": {"down": 0, "up": 0}}, {"linkBytes": {"down": 1}},
+        for change in ({"serverCpuSeconds": None}, {"serverCpuSeconds": 0}, {"serverCpuSeconds": -3}, {"linkBytes": {"down": 0, "up": 0}}, {"linkBytes": {"down": 1}},
                        {"reported": {"startedAt": 1000, "endedAt": 19000}}, {"reported": {"browserCpuSeconds": 6}}):
             with self.subTest(change):
                 self.assertIsNone(history.whole_test(self.ROW | change))
@@ -93,6 +96,15 @@ class Stalls(unittest.TestCase):
     def test_model_mean(self):
         stalled = view({A: [0] * 15})
         self.assertEqual(history.standardised(stalled.runs, "s", A, overview.speed("down")), [0])
+
+    def test_latest_run_without_a_value(self):
+        latest, earlier = view({}), view({(tool, "chrome"): 90 for tool in overview.TOOLS})
+        latest.runs = [*earlier.runs, *latest.runs]
+        latest.position = 1
+        card = overview.trend(latest, "", "", "s", overview.speed("down"), 1)
+        with TemporaryDirectory() as folder:
+            charts.figure(Path(folder) / "trend", [[card]])
+            self.assertEqual((Path(folder) / "trend-light.svg").read_text().count("—"), len(overview.TOOLS))
 
     def test_log_scale(self):
         cell = charts.Cell(0, [0, 0, 50], "0", False)
