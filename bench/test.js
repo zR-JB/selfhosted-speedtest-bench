@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { analyse } from "./reference.js";
 import { quantile, readResults } from "./results.js";
-import { serverPhases, serverUsage } from "./testbed.js";
+import { counterTotal, serverPhases, serverUsage } from "./testbed.js";
 import { ToolTimeoutError, until } from "./driver/wait.js";
 
 test("quantile computes exact inclusive quartiles and handles empty input", () => {
@@ -195,8 +195,20 @@ test("serverPhases keeps the transfer but not the CPU of a phase with an unreada
   assert.equal(unread.down.bytes, whole.down.bytes);
   assert.deepEqual(unread.up, whole.up);
   assert.ok(Number.isNaN(samples((all) => { for (const sample of all.slice(30)) sample[1] -= 2.5e5; }).up.cpuSeconds));
-  const gap = samples((all) => { all[10][3] = all[10][4] = null; });
-  assert.ok(Math.abs(gap.down.cpuSeconds - whole.down.cpuSeconds) < 1e-9);
+  const fell = samples((all) => all.forEach((sample, i) => { sample[2] = i * 5e4; if (i > 1) sample[1] -= 6e4; }));
+  assert.ok(Number.isNaN(fell.down.cpuSeconds) && fell.up.cpuSeconds > 0);
+  for (const lost of [[0], [10], [40], Array.from({ length: 41 }, (_, i) => i)])
+    assert.equal(samples((all) => { for (const i of lost) all[i][3] = all[i][4] = null; }), null);
+});
+
+test("counterTotal notices one counter that falls while the others grow", () => {
+  const total = counterTotal();
+  assert.deepEqual(total([[10, 10], [5, 5]]), [15, 15]);
+  assert.deepEqual(total([[2, 20], [50, 50]]), [null, null]);
+  assert.deepEqual(total([[3, 21], [51, 51]]), [54, 72]);
+  assert.deepEqual(total([[NaN, NaN], [52, 52]]), [null, null]);
+  assert.deepEqual(total([[1, 22], [53, 53]]), [null, null]);
+  assert.deepEqual(total([[2, 23], [54, 54]]), [56, 77]);
 });
 
 test("reports leave out missing server readings instead of counting them as 0", () => {

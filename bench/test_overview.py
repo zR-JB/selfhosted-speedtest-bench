@@ -1,5 +1,7 @@
 """When a tool may be named the clear leader, that stalled transfers stay visible, and the CPU sums per test. python3 bench/test_overview.py"""
 
+import gzip
+import json
 import math
 import unittest
 from collections import Counter, defaultdict
@@ -96,6 +98,38 @@ class Stalls(unittest.TestCase):
     def test_model_mean(self):
         stalled = view({A: [0] * 15})
         self.assertEqual(history.standardised(stalled.runs, "s", A, overview.speed("down")), [0])
+
+    def test_report_without_some_values(self):
+        def no_peak(row):
+            row["serverMemoryPeakBytes"] = None
+
+        def no_cpu(row):
+            row["serverCpuSeconds"] = None
+            for phase in row["serverPhases"].values():
+                phase.pop("cpuSeconds", None)
+
+        def failed(row):
+            row["reported"]["outcome"] = "timeout"
+
+        latest = max(Path(__file__).parent.parent.glob("results/*-ci-run-*"))
+        archive = json.loads(gzip.decompress((latest / "measurements.json.gz").read_bytes()))
+        for name, scenarios, tools, change, texts in (
+            ("no peak behind nginx", ("proxy-1000",), overview.TOOLS, no_peak, ("Server memory behind nginx, : Graphite Meter no value",)),
+            ("no server CPU", ("accuracy-1000", "proxy-1000"), overview.TOOLS, no_cpu, ("Download, CPU s per GB: Graphite Meter no value", "Server memory, direct, : Graphite Meter 1")),
+            ("one tool always fails", ("accuracy-1000",), ("openspeedtest",), failed, ("OpenSpeedTest no value",)),
+        ):
+            with self.subTest(name), TemporaryDirectory() as folder:
+                target = Path(folder) / latest.name
+                target.mkdir()
+                (target / "provenance.json").write_bytes((latest / "provenance.json").read_bytes())
+                rows = json.loads(json.dumps(archive["runs"]))
+                for row in rows:
+                    if row["scenario"] in scenarios and row["tool"] in tools and row.get("browser") == "chrome":
+                        change(row)
+                (target / "measurements.json.gz").write_bytes(gzip.compress(json.dumps({"runs": rows}).encode(), 1))
+                images = overview.build(history.load_runs(folder), 0, target).images
+                for text in texts:
+                    self.assertIn(text, images["server"])
 
     def test_latest_run_without_a_value(self):
         latest, earlier = view({}), view({(tool, "chrome"): 90 for tool in overview.TOOLS})
