@@ -164,6 +164,8 @@ baseline = {(row["scenario"], row["job"], row["rep"]): row for row in completed 
 measured = [row for row in completed if row["scenario"] in (PLAIN, FAST, LOSS, FIFO, UNCAPPED)]
 if not measured:
     sys.exit("No completed measurements for the overview comparisons")
+if not any(phase.get("secondBytes") for row in completed for phase in row["serverPhases"].values()):
+    sys.exit("This run has no bytes per second for the charts. Use the source revision that published it.")
 
 
 def same_pass(row):
@@ -214,7 +216,7 @@ def rate(field, divisor=1):
 def phase_cpu(direction):
     def per_gb(row):
         phase = row.get("serverPhases", {}).get(direction, {})
-        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") else None
+        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") and "cpuSeconds" in phase else None
     return per_gb
 
 
@@ -376,8 +378,11 @@ def group_leaders(values, digits, preference):
 
 
 def ranked_values(clients, scenario, metric, digits, preference, unranked=frozenset()):
+    """The best of each group in bold, unless a client of that group ran without a value."""
     values = {client: point(measure(scenario, client, metric)) for client in clients}
-    best = group_leaders(values, digits, preference) - unranked
+    unknown = {client for client, value in values.items() if value is None and this["attempts"][scenario, client]}
+    open_groups = {client for group in (CHROME, FIREFOX, NATIVE) if unknown & {*group} for client in group}
+    best = group_leaders(values, digits, preference) - unranked - open_groups
     return {client: f"**{number(value, digits)}**" if client in best else number(value, digits)
             for client, value in values.items()}
 
@@ -424,6 +429,18 @@ absolute_cpu = table(
       latest_value(PLAIN, client, total_server_cpu, 2)]
      for client in [*CLIENTS, *FIREFOX]],
 )
+
+
+def cost_table(scenario, suffix=""):
+    rows = []
+    for client in [(f"{tool}{suffix}", browser) for browser in ("chrome", "firefox") for tool in DEFAULTS]:
+        if this["attempts"][scenario, client]:
+            valid, values = history.whole_test_medians(this, scenario, client)
+            values = values or [None] * 6
+            label = f"{TOOLS[client[0].removesuffix(suffix)]} · {client[1].capitalize()}"
+            rows.append([label, f"{valid}/{this['attempts'][scenario, client]}", number(values[0]), *(number(value, 2) for value in values[1:])])
+    return table(["Tool", "Tests", "Length (s)", "Link (GB)", "Browser CPU (s)", "Server CPU (s)", "Both per test (CPU s)", "Both per link GB (CPU s)"], rows)
+
 
 def interval_label(values, digits=1, signed=False, bold=False):
     if not values:
@@ -541,6 +558,19 @@ latency_method = """The idle baseline is the minimum of ten ICMP pings before ea
 probes can include additional protocol and processing time. On the FIFO path, the loaded estimate adds the
 same run’s median queue delay to that baseline. The app and queue sampler use distinct timing windows. Fair queuing can put
 probe traffic in a separate queue, so fq_codel runs lack a loaded-latency reference."""
+cost_method = """Browser and server CPU are added up within each test, and that sum is divided by the same test's link GB. The table then shows
+the median of up to two passes on each machine, and the plain median over the machines. The columns are separate medians, so adding or
+dividing them does not give the last two exactly.
+Every machine counts once here. The CPU charts give five CPU models equal weight instead, so their values differ from these.
+“Tests” counts completed tests with every value, out of all tests kept. A test with a missing value is left out of the whole row.
+
+Link GB are decimal and count both directions on the line, packet headers included. Length and browser CPU run from the open browser to the
+result, idle latency included. Link GB and server CPU also include starting and closing the browser. Kernel time for network
+interrupts is not counted. The two CPU values come from different roles on the same machine, so their sum is time, not power or cost.
+Tests differ in length and in the data they move. A longer or faster test needs more CPU per test, and often less per GB.
+
+HTTP/2 rows also add encryption, and only Chrome runs them. Behind nginx, server CPU is the tool plus nginx, over plain HTTP/1.1, with the
+nginx settings each tool documents."""
 uncapped_method = """Unshaped runs remove the rate limit and artificial delay, with offloads enabled. The runner gives the
 server one vCPU and the client two. The tool, client, server and VM can all affect the observed rate.
 These are single-test results on a virtual link. Production capacity also depends on the network and
@@ -634,17 +664,17 @@ if NO_LOADED_LATENCY in releases or TERMINAL_NO_LOADED_LATENCY in releases:
 DEFAULTS = {tool: TOOLS[tool] for tool in ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest")
             if tool in pins["tools"]}
 WITH_REFERENCE = DEFAULTS | {"iperf3": "iperf3 (reference)"}
+COST_CASES = [(f"HTTP/1.1, no encryption, {line}", scenario) for line, scenario in (
+    ("100 Mbit/s line", SLOW), ("1 Gbit/s line", PLAIN), ("10 Gbit/s line", FAST), ("no limit", UNCAPPED))]
+COST_CASES += [(f"HTTP/2, TLS, {line}", scenario, "-h2") for line, scenario in (("1 Gbit/s line", PLAIN), ("10 Gbit/s line", FAST))]
+COST_CASES.append(("HTTP/1.1 behind nginx, nginx included, 1 Gbit/s line", PROXY))
 LOSS_CLIENTS = [(tool, "chrome") for tool in DEFAULTS] + [REFERENCE]
-timed = all(measure(*case) for case in (
-    *((scenario, client, same_seconds(direction))
-      for scenario in (LIGHT_LOSS, LOSS) for client in LOSS_CLIENTS for direction in ("down", "up")),
-    *((UNCAPPED, (tool, "firefox"), same_seconds("down")) for tool in DEFAULTS)))
 SECONDS = f"second {SAME_SECONDS.start} to {SAME_SECONDS.stop}"
 
 
 def loss_table(scenario, digits):
     metrics = [
-        *([("Same seconds", same_seconds, digits, "highest")] if timed else []),
+        ("Same seconds", same_seconds, digits, "highest"),
         ("Reported by the tool", lambda direction: rate({"down": DOWNLOAD, "up": UPLOAD}[direction]), digits, None),
         ("Whole transfer", whole_transfer, digits, None),
         ("Length (s)", phase_seconds, 1, None),
@@ -662,19 +692,15 @@ def loss_table(scenario, digits):
 loss_reason = """A lost packet makes the sender slow down, so on these lines a transfer starts fast and gets slower for about four
 seconds. Each test runs for its own length, opens its connections at its own times and leaves out its own part of the start. The
 speed it reports therefore depends on that timing, not only on the server."""
-loss_text = (f"""{loss_reason} The charts show what crossed the line from {SECONDS} of every transfer instead,
+loss_text = f"""{loss_reason} The charts show what crossed the line from {SECONDS} of every transfer instead,
 measured by the bench in the same way for every tool ("Same seconds" in the tables)."""
-             if timed else
-             f"""**These results are not a ranking.** {loss_reason} This run did not record what crossed the line in each second, so no
-test is marked as best, for downloads or for uploads. Later runs record it and compare the same seconds of every transfer.""")
 loss_text += """ Tests that open more
 connections usually get more through on such a line, whatever the server.
 
 "Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
 leaves out the fast start reports less than that."""
-firefox_text = "Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. " + (
-    f"The charts therefore show what crossed the line from {SECONDS} of every transfer." if timed else
-    "This run did not record what crossed the line in each second, so it does not rank them.")
+firefox_text = ("Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. "
+                f"The charts therefore show what crossed the line from {SECONDS} of every transfer.")
 loss_tables = "\n\n".join(f"**{title}**\n\n{loss_table(scenario, digits)}" for title, scenario, digits in (
     ("0.1 % of packets lost, 1 Gbit/s line, Chrome", LIGHT_LOSS, 0), ("1 % of packets lost, 100 Mbit/s line, Chrome", LOSS, 1)))
 
@@ -711,6 +737,9 @@ summary_heading = "\n\n".join([
     resource_table,
     "Absolute server CPU time for the complete 1 Gbit/s test and each transfer phase.",
     absolute_cpu,
+    "### CPU for a whole test",
+    cost_method,
+    *(f"**{title}**\n\n{cost_table(*case)}" for title, *case in COST_CASES),
     *([probes_comparison.rstrip()] if probes_comparison else []),
     "### Upload counter checks",
     receiver_method,
@@ -764,8 +793,6 @@ cpu_tables = "\n\n".join(by_cpu_table(*case) for case in (
 ))
 summary_heading += f"\n### Figures by runner CPU\n\n{correction}\n\nThe number of machines is in brackets. {machine_mix}.\n\n{cpu_tables}\n"
 
-if not timed:
-    sys.exit("This run has no bytes per second for the charts. Use the source revision that published it.")
 view = overview.build(published, position, report)
 scenario_labels = {
     "accuracy-100": "100 Mbit/s", PLAIN: "1 Gbit/s", FAST: "10 Gbit/s",

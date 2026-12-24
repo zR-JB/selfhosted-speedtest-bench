@@ -78,6 +78,27 @@ def distance(run, scenario, client, field):
     return median(sizes) if sizes else None
 
 
+def whole_test(row):
+    """Length in s, GB on the link, CPU seconds of browser, server and both, and both per GB. None if any part is missing.
+    Runs up to 24.12.2026 stored an unreadable server counter as 0 or as a negative difference."""
+    reported, link = row["reported"], row.get("linkBytes") or {}
+    start, end, browser, server = reported.get("startedAt"), reported.get("endedAt"), reported.get("browserCpuSeconds"), row.get("serverCpuSeconds")
+    if None in (start, end, browser, link.get("down"), link.get("up")) or server is None or server <= 0 or not link["down"] + link["up"]:
+        return None
+    size = (link["down"] + link["up"]) / 1e9
+    return (end - start) / 1000, size, browser, server, browser + server, (browser + server) / size
+
+
+def whole_test_medians(run, scenario, client):
+    """How many tests have every value of `whole_test`, and each value's median over the machines."""
+    machines = defaultdict(list)
+    for row in run["cells"][scenario, client]:
+        if values := whole_test(row):
+            machines[row["job"]].append(values)
+    typical = [[median(value) for value in zip(*passes)] for passes in machines.values()]
+    return sum(map(len, machines.values())), [median(value) for value in zip(*typical)]
+
+
 def by_cpu(run, scenario, client, metric):
     values = defaultdict(list)
     for job, value in by_vm(run, scenario, client, metric).items():

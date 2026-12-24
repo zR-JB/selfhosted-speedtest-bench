@@ -402,8 +402,30 @@ export async function serverCgroup(name = C.server) {
   const stat = await read("cpu.stat");
   const peak = await read("memory.peak");
   return {
-    cpuUsec: stat ? Number(/usage_usec (\d+)/.exec(stat)[1]) : null,
-    memoryPeakBytes: peak ? Number(peak) : null,
+    cpuUsec: Number(/usage_usec (\d+)/.exec(stat ?? "")?.[1] ?? NaN),
+    memoryPeakBytes: peak ? Number(peak) : NaN,
+  };
+}
+
+// The server side's use between two snapshots of the same cgroups. One unreadable or restarted counter makes the total
+// null, since a sum over the others would pass for a cheaper server.
+export function serverUsage(before, after) {
+  const sum = (values) => (values.every((value) => value >= 0) ? values.reduce((a, b) => a + b, 0) : null);
+  const cpuUsec = sum(after.map((side, i) => side.cpuUsec - before[i].cpuUsec));
+  return {
+    serverCpuSeconds: cpuUsec == null ? null : cpuUsec / 1e6,
+    serverMemoryPeakBytes: sum(after.map((side) => side.memoryPeakBytes)),
+  };
+}
+
+// Adds up pairs of counters sample by sample. The total is null when any counter cannot be read or fell since it was last
+// read, which the others' growth would hide.
+export function counterTotal() {
+  let last = [];
+  return (pairs) => {
+    const whole = pairs.every((pair, i) => pair.every((value, k) => value >= (last[i]?.[k] ?? 0)));
+    last = pairs.map((pair, i) => (pair.every(Number.isFinite) ? pair : last[i]));
+    return whole ? pairs.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]) : [null, null];
   };
 }
 
@@ -427,10 +449,7 @@ export async function startServerSampler(cgroups, namespaces) {
   };
   const shaper = await inspect(C.shaper, "Pid");
   const uplinks = namespaces.length > 1 ? ["sv", "sv2"] : ["sv"];
-  const total = (pairs) => {
-    const [a, b] = pairs.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
-    return Number.isFinite(a + b) ? [a, b] : [null, null];
-  };
+  const [cpuTotal, linkTotal, clientTotal, serverTotal] = Array.from({ length: 4 }, counterTotal);
   const samples = [];
   const sample = async () => {
     const t = performance.now();
@@ -439,7 +458,7 @@ export async function startServerSampler(cgroups, namespaces) {
       Promise.all(pids.map((p) => link(p, "eth0"))),
       link(shaper, "cl", ...uplinks),
     ]);
-    samples.push([t, ...total(cpus), ...total(links.flat()), total([client])[1], total(servers)[1]]);
+    samples.push([t, ...cpuTotal(cpus), ...linkTotal(links.flat()), clientTotal([client])[1], serverTotal(servers)[1]]);
   };
   let stopped = false;
   let timer;
@@ -472,15 +491,15 @@ const STEADY_SKIP_MS = 1500;
 const STEADY_MIN_PHASE_MS = 3000;
 
 // What the shaper delivered in each full second from the start of a transfer, pauses included. Blocks with less than a
-// tenth of the largest one's bytes are page loads, not the transfer.
+// tenth of the largest one's bytes are page loads, not the transfer. A missing or falling reading leaves none, since the seconds
+// around it are unknown.
 function secondBytes(samples, blocks, column) {
   const largest = Math.max(...blocks.map((block) => block.bytes));
   const transfer = blocks.filter((block) => block.bytes >= largest / 10);
-  const counts = samples.filter((sample) => sample[column] != null);
-  if (!transfer.length || !(counts[0]?.[0] <= transfer[0].start && counts.at(-1)[0] >= transfer.at(-1).end)) return [];
+  if (!transfer.length || samples.some((sample, i) => sample[column] == null || sample[column] < samples[i - 1]?.[column])) return [];
   const delivered = (t) => {
-    const next = Math.max(1, counts.findIndex((sample) => sample[0] >= t));
-    const [before, after] = [counts[next - 1], counts[next]];
+    const next = Math.max(1, samples.findIndex((sample) => sample[0] >= t));
+    const [before, after] = [samples[next - 1], samples[next]];
     return before[column] + ((after[column] - before[column]) * (t - before[0])) / (after[0] - before[0]);
   };
   const { start } = transfer[0];
@@ -489,16 +508,20 @@ function secondBytes(samples, blocks, column) {
 }
 
 /** CPU seconds and bytes of each phase; down is what the server side sent, up what it received. */
+// A phase with an unreadable or restarted CPU counter has NaN CPU seconds, which JSON stores as null. Without every link
+// reading the phases themselves are unknown, so there are none.
 export function serverPhases(samples) {
   const intervals = [];
+  if (samples.length < 2 || samples.some(([, , , rx, tx]) => rx == null || tx == null)) return null;
   for (let i = 1; i < samples.length; i++) {
     const [t0, user0, sys0, rx0, tx0] = samples[i - 1];
     const [t1, user1, sys1, rx1, tx1] = samples[i];
-    if ([user0, sys0, rx0, tx0, user1, sys1, rx1, tx1].includes(null) || t1 <= t0) continue;
+    if (t1 <= t0) continue;
     const [rx, tx, floor] = [rx1 - rx0, tx1 - tx0, MIN_BYTES_PER_MS * (t1 - t0)];
     const direction = tx > DOMINANT * rx && tx >= floor ? "down" : rx > DOMINANT * tx && rx >= floor ? "up" : "other";
-    if (rx < 0 || tx < 0) continue;
-    intervals.push({ direction, cpu: (user1 - user0 + sys1 - sys0) / 1e6, rx, tx, t0, t1, ms: t1 - t0 });
+    if (rx < 0 || tx < 0) return null;
+    const counted = ![user0, sys0, user1, sys1].includes(null) && user1 >= user0 && sys1 >= sys0;
+    intervals.push({ direction, cpu: counted ? (user1 - user0 + sys1 - sys0) / 1e6 : NaN, rx, tx, t0, t1, ms: t1 - t0 });
   }
   const phaseTotals = () => ({ cpuSeconds: 0, bytes: 0, directionBytes: 0, milliseconds: 0, steadyCpuSeconds: 0, steadyBytes: 0 });
   const split = { down: phaseTotals(), up: phaseTotals(), other: phaseTotals() };

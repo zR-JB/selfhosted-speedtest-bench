@@ -312,13 +312,7 @@ async function measure(unit, scenario, file) {
     if (expected && served !== expected) throw new Error(`${server} served HTTP/${served}, expected HTTP/${expected}`);
     // Everything on the server side counts: a proxy in front, or the second server.
     const sides = [bed.C.server, ...(proxied ? [bed.C.proxy] : []), ...(multi ? [bed.C.server2] : [])];
-    const cgroups = async () => {
-      const parts = await Promise.all(sides.map((n) => bed.serverCgroup(n)));
-      return {
-        cpuUsec: parts.reduce((sum, p) => sum + p.cpuUsec, 0),
-        memoryPeakBytes: parts.reduce((sum, p) => sum + p.memoryPeakBytes, 0),
-      };
-    };
+    const cgroups = () => Promise.all(sides.map((n) => bed.serverCgroup(n)));
     if (scenario.competing) await bed.startCompetitor();
     const before = { bytes: await bed.linkBytes(), cgroup: await cgroups() };
     await bed.startSampler();
@@ -377,8 +371,7 @@ async function measure(unit, scenario, file) {
       reported,
       ...(served ? { serverProtocol: `HTTP/${served}` } : {}),
       linkBytes: { down: after.bytes.down - before.bytes.down, up: after.bytes.up - before.bytes.up },
-      serverCpuSeconds: after.cgroup.cpuUsec == null ? null : (after.cgroup.cpuUsec - before.cgroup.cpuUsec) / 1e6,
-      serverMemoryPeakBytes: after.cgroup.memoryPeakBytes,
+      ...bed.serverUsage(before.cgroup, after.cgroup),
       serverPhases,
       queues: analyse(samples, scenario),
     };

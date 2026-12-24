@@ -15,7 +15,7 @@ THEMES = {
 FAMILIES = ("graphite-meter", "librespeed-go", "librespeed", "librespeed-rust", "openspeedtest", "iperf3")
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 
-# points: one per machine. note: shown behind the value, for example how many passes have one.
+# value: None if the tool ran without a usable value. points: one per machine. note: shown behind the value, for example how many passes have one.
 Cell = namedtuple("Cell", "value points text bold note", defaults=[""])
 Column = namedtuple("Column", "heading reference band floor log", defaults=[None, None, None, False])
 
@@ -55,6 +55,8 @@ class Canvas:
         self.parts.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{self.color(color)}" text-anchor="{anchor}"{weight}>{escape(text)}</text>')
 
     def line(self, points, color, width=1, opacity=1, dash=None):
+        if not points:
+            return
         extra = f' stroke-dasharray="{dash}"' if dash else ""
         self.parts.append(f'<path d="M{"L".join(f"{x:.1f} {y:.1f}" for x, y in points)}" fill="none" stroke="{self.color(color)}" stroke-width="{width}" '
                           f'stroke-opacity="{opacity}" stroke-linejoin="round" stroke-linecap="round"{extra}/>')
@@ -117,9 +119,10 @@ class Dots:
         bottom = spans[-1][1]
         cells = [cell for _, _, cell in rows if cell]
         plot = wide - VALUE - (NOTE if any(cell.note for cell in cells) else 0)
-        known = [value for cell in cells for value in (cell.value, *cell.points)] + [column.reference] * bool(column.reference) + list(column.band or ())
+        known = [value for cell in cells for value in (cell.value, *cell.points) if value is not None] + [column.reference] * bool(column.reference) + list(column.band or ())
         if column.log:
-            known = [value for value in known if value > 0] or [1]
+            known = [value for value in known if value > 0]
+        known = known or [1]
         low, high = min(known), max(known)
         if column.log:
             low, high = math.log10(low * 0.8), math.log10(high * 1.15)
@@ -131,6 +134,7 @@ class Dots:
             ticks = _ticks(low, high * 1.08, plot // 42)
             high = max(high, ticks[-1])
         at = lambda value: left + (max((math.log10(value) if value > 0 else low) if column.log else value, low) - low) / (high - low) * plot
+        ticks = ticks if any(cell.value is not None for cell in cells) else [] if column.log else [0]
         signed = low < 0 and not column.log
         if column.band:
             for start, end in spans:
@@ -141,8 +145,8 @@ class Dots:
                 canvas.line([(at(tick), start), (at(tick), end)], "axis" if tick == 0 else "grid")
             canvas.text(at(tick), bottom + 20, _number(tick, signed), 12, "soft", "middle")
         for middle, tool, cell in rows:
-            if not cell:
-                canvas.text(left + 8, middle + 5, "not tested", 13, "soft")
+            if not cell or cell.value is None:
+                canvas.text(left + 8, middle + 5, cell.text if cell else "not tested", 13, "soft")
                 continue
             if not column.log and not signed:
                 canvas.box(left, middle - 7, max(at(cell.value) - left, 1), 14, tool, 2, 0.26)
@@ -179,9 +183,9 @@ class Traces:
         canvas.line([(at + 1, y + 74), (at + 17, y + 74)], "ink", 1.6, dash="1 4")
         canvas.text(at + 25, y + 78.5, "iperf3", 13)
         wide = (width - 2 * PAD - 34) / 2
-        known = [value for _, series, reference in self.columns for values in [reference, *(line for _, line in series)] for value in values if value]
+        known = [value for _, series, reference in self.columns for values in [reference, *(line for _, line in series)] for value in values if value] or [1]
         low, high = math.log10(min(known) * 0.85), math.log10(max(known) * 1.15)
-        length = max(len(line) for _, series, _ in self.columns for _, line in series)
+        length = max(self.window.stop, *(len(line) for _, series, _ in self.columns for _, line in series))
         top, bottom = y + 122, y + self.height - 40
         up = lambda value: bottom - (math.log10(value) - low) / (high - low) * (bottom - top) if value else bottom
         for index, (heading, series, reference) in enumerate(self.columns):
@@ -216,11 +220,12 @@ class Lines:
         _card(canvas, x, y, width, self.height, self.title, self.detail)
         left, right, top, bottom = x + PAD + 30, x + width - 172, y + 82, y + self.height - 40
         known = [value for _, _, values, _ in self.series for value in values if value is not None]
-        ticks = _ticks(0, max(known) * 1.05, 5)
-        high = max(max(known) * 1.05, ticks[-1])
+        most = max(known, default=0) * 1.05 or 1
+        ticks = _ticks(0, most, 5)
+        high = max(most, ticks[-1])
         up = lambda value: bottom - value / high * (bottom - top)
         shift = 1.4 if self.split else 0
-        along = lambda run: left + 8 + (run + (shift if self.split and run >= self.split else 0)) * (right - left - 16) / (len(self.dates) - 1 + shift)
+        along = lambda run: left + 8 + (run + (shift if self.split and run >= self.split else 0)) * (right - left - 16) / max(len(self.dates) - 1 + shift, 1)
         for tick in ticks:
             canvas.line([(left, up(tick)), (right, up(tick))], "axis" if tick == 0 else "grid")
             canvas.text(left - 8, up(tick) + 4, _number(tick), 12, "soft", "end")
@@ -238,11 +243,11 @@ class Lines:
                 if len(points) > 1:
                     canvas.line(points, tool, 2.2)
                 canvas.dots(points, tool, 5.4)
-        ends = sorted([up(values[-1]), label, tool, text] for label, tool, values, text in self.series)
+        ends = sorted([up(next(value for value in reversed(values) if value is not None)), label, tool, text] for label, tool, values, text in self.series)
         spots = [end[0] for end in ends]
         for index in range(1, len(spots)):
             spots[index] = max(spots[index], spots[index - 1] + 19)
-        spots[-1] = min(spots[-1], bottom + 2)
+        spots[-1:] = [min(spot, bottom + 2) for spot in spots[-1:]]
         for index in reversed(range(len(spots) - 1)):
             spots[index] = min(spots[index], spots[index + 1] - 19)
         for spot, (at, label, tool, text) in zip(spots, ends, strict=True):

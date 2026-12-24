@@ -40,7 +40,7 @@ def idle_error(row):
 def server_cpu(direction):
     def per_gb(row):
         phase = (row.get("serverPhases") or {}).get(direction) or {}
-        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") else None
+        return phase["cpuSeconds"] * 1e9 / phase["bytes"] if phase.get("bytes") and "cpuSeconds" in phase else None
     return per_gb
 
 
@@ -108,6 +108,8 @@ class Overview:
         return self.clear(scenario, clients, size, lambda client: history.distance(self.run, scenario, client, field), lambda own, other: other - own, CLOSER)
 
     def number(self, value, digits, signed=False):
+        if value is None:
+            return "—"
         text = f"{value:{'+' if signed else ''},.{digits}f}"
         return (text if any(digit in text for digit in "123456789") else text.lstrip("+-")).replace("-", "−")
 
@@ -125,10 +127,14 @@ CPU_BOUND = ("unshaped", "accuracy-10000")  # speeds the runner's CPU limits
 KEY = {"machine": "one machine", "typical": "typical value", "iperf3": "iperf3", "band": "within 1 %", "below": "machines left of the axis", "lead": "clear lead", "split": "bench changed, not comparable"}
 
 
+def missing(view, scenario, client):
+    return charts.Cell(None, [], "no value", False) if view.run["attempts"][scenario, client] else None
+
+
 def cell(view, scenario, client, clients, metric, digits, better, corrected=False, signed=False):
     value = view.typical(scenario, client, metric, corrected)
     if value is None:
-        return None
+        return missing(view, scenario, client)
     ran, valid = view.run["attempts"][scenario, client], sum(metric(row) is not None for row in view.run["cells"][scenario, client])
     lead = better and client == view.leader(scenario, clients, metric, better, corrected)
     return charts.Cell(value, list(view.vms(scenario, client, metric).values()), view.number(value, digits, signed), lead, f"{valid}/{ran}" if valid < ran else "")
@@ -153,7 +159,7 @@ def speeds(view, title, detail, scenario, unit, digits, groups=BROWSERS, *, refe
     readers = [lambda client, clients, metric=metric: cell(view, scenario, client, rivals(clients), metric, digits, "higher", corrected) for metric in metrics]
     rows = table(groups, readers)
     note = next((cell.note for _, lines in rows for _, _, cells in lines for cell in cells if cell and cell.note), None)
-    foot = note and f"{note}: {note.replace('/', ' of ')} transfers lasted {WINDOW.stop} seconds or longer and are compared"
+    foot = note and f"{note}: {note.replace('/', ' of ')} tests had readings for seconds {WINDOW.start} to {WINDOW.stop}"
     return charts.Dots(title, detail, columns, rows, foot)
 
 
@@ -170,7 +176,7 @@ def agreement(view, title, detail, scenario, fields, floor):
             metric = lambda each: view.against_iperf(scenario, each, field)
             gaps = history.gaps(view.run, scenario, client, field).values()
             if not gaps:
-                return None
+                return missing(view, scenario, client)
             return charts.Cell(view.typical(scenario, client, metric(client), False), list(view.vms(scenario, client, metric(client)).values()),
                                view.number(history.distance(view.run, scenario, client, field), 2), client == view.closest(scenario, clients, field),
                                f"{sum(abs(gap) <= 1 for gap in gaps)}/{len(gaps)}")
@@ -199,7 +205,7 @@ def trend(view, title, detail, scenario, metric, digits):
               else history.standardised(runs, scenario, client, metric) for client in CHROME}
     split = next((index for index, run in enumerate(runs) if run["day"] >= SPLIT), None)
     return charts.Lines(title, detail, [datetime.fromisoformat(run["day"]).strftime("%d.%m.") for run in runs], split,
-                        [(label, client[0], series[client], view.number(series[client][-1], digits)) for client, label in CHROME.items()])
+                        [(label, client[0], series[client], view.number(series[client][-1], digits)) for client, label in CHROME.items() if any(value is not None for value in series[client])])
 
 
 def build(runs, position, folder):
@@ -250,7 +256,7 @@ def build(runs, position, folder):
     whole = lambda row: row["reported"].get("browserCpuSeconds")
     pair = [("Whole test, CPU s", whole, 1, True), ("Per GB transferred, CPU s", client_cpu, 1, True)]
     lasted = lambda row: (row["reported"]["endedAt"] - row["reported"]["startedAt"]) / 1000
-    lengths = lambda scenario: "Test length in Chrome: " + ", ".join(f"{label} {view.typical(scenario, client, lasted, False):.0f} s" for client, label in CHROME.items())
+    lengths = lambda scenario: "Test length in Chrome: " + ", ".join(f"{label} {view.number(view.typical(scenario, client, lasted, False), 0)} s" for client, label in CHROME.items())
     figure("browser", "Browser CPU", [[costs(view, title, "All browser processes, lower is better", pair, [(name, clients, scenario) for name, clients in BROWSERS], lengths(scenario))]
                                       for title, scenario in (("100 Mbit/s line", "accuracy-100"), ("1 Gbit/s line", GIGABIT), ("No limit", "unshaped"))], *marks, "lead")
     figure("http", "HTTP versions", [

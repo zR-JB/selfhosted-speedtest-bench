@@ -270,6 +270,109 @@ Absolute server CPU time for the complete 1 Gbit/s test and each transfer phase.
 | LibreSpeed (Rust) · Firefox | 6.8 / 8.2 | 0.17 | 2.43 | 2.59 |
 | OpenSpeedTest · Firefox | 14.8 / 12.4 | 0.22 | 4.89 | 5.17 |
 
+### CPU for a whole test
+
+Browser and server CPU are added up within each test, and that sum is divided by the same test's link GB. The table then shows
+the median of up to two passes on each machine, and the plain median over the machines. The columns are separate medians, so adding or
+dividing them does not give the last two exactly.
+Every machine counts once here. The CPU charts give five CPU models equal weight instead, so their values differ from these.
+“Tests” counts completed tests with every value, out of all tests kept. A test with a missing value is left out of the whole row.
+
+Link GB are decimal and count both directions on the line, packet headers included. Length and browser CPU run from the open browser to the
+result, idle latency included. Link GB and server CPU also include starting and closing the browser. Kernel time for network
+interrupts is not counted. The two CPU values come from different roles on the same machine, so their sum is time, not power or cost.
+Tests differ in length and in the data they move. A longer or faster test needs more CPU per test, and often less per GB.
+
+HTTP/2 rows also add encryption, and only Chrome runs them. Behind nginx, server CPU is the tool plus nginx, over plain HTTP/1.1, with the
+nginx settings each tool documents.
+
+**HTTP/1.1, no encryption, 100 Mbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 17.8 | 0.17 | 8.41 | 0.05 | 8.47 | 51.17 |
+| LibreSpeed (Go) · Chrome | 30/30 | 18.1 | 0.20 | 6.83 | 1.54 | 8.36 | 43.13 |
+| LibreSpeed (PHP) · Chrome | 30/30 | 18.1 | 0.20 | 7.07 | 0.95 | 7.87 | 40.11 |
+| LibreSpeed (Rust) · Chrome | 30/30 | 18.1 | 0.20 | 7.54 | 0.65 | 8.21 | 42.09 |
+| OpenSpeedTest · Chrome | 30/30 | 32.3 | 0.34 | 14.80 | 0.99 | 15.79 | 45.83 |
+| Graphite Meter · Firefox | 30/30 | 18.0 | 0.17 | 13.39 | 0.05 | 13.45 | 81.33 |
+| LibreSpeed (Go) · Firefox | 30/30 | 17.6 | 0.19 | 8.44 | 1.58 | 9.86 | 51.78 |
+| LibreSpeed (PHP) · Firefox | 30/30 | 17.6 | 0.19 | 8.39 | 0.91 | 9.13 | 48.31 |
+| LibreSpeed (Rust) · Firefox | 30/30 | 17.7 | 0.19 | 8.58 | 0.66 | 9.28 | 48.94 |
+| OpenSpeedTest · Firefox | 30/30 | 32.3 | 0.35 | 21.17 | 0.99 | 22.07 | 63.66 |
+
+**HTTP/1.1, no encryption, 1 Gbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 17.5 | 1.59 | 16.01 | 0.13 | 16.14 | 10.11 |
+| LibreSpeed (Go) · Chrome | 30/30 | 18.2 | 1.88 | 15.22 | 4.08 | 19.79 | 10.47 |
+| LibreSpeed (PHP) · Chrome | 30/30 | 18.2 | 1.87 | 15.30 | 4.20 | 19.97 | 10.66 |
+| LibreSpeed (Rust) · Chrome | 30/30 | 18.2 | 1.86 | 15.73 | 2.91 | 18.55 | 9.87 |
+| OpenSpeedTest · Chrome | 30/30 | 32.3 | 3.37 | 30.38 | 5.47 | 36.06 | 10.71 |
+| Graphite Meter · Firefox | 30/30 | 17.6 | 1.59 | 19.13 | 0.12 | 19.26 | 12.08 |
+| LibreSpeed (Go) · Firefox | 30/30 | 17.8 | 1.73 | 16.90 | 3.46 | 20.95 | 11.89 |
+| LibreSpeed (PHP) · Firefox | 30/30 | 17.8 | 1.72 | 16.96 | 3.50 | 21.10 | 12.00 |
+| LibreSpeed (Rust) · Firefox | 30/30 | 17.8 | 1.70 | 17.17 | 2.59 | 20.23 | 11.42 |
+| OpenSpeedTest · Firefox | 30/30 | 32.4 | 3.32 | 37.44 | 5.17 | 43.50 | 13.03 |
+
+**HTTP/1.1, no encryption, 10 Gbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 20.4 | 14.94 | 29.91 | 0.74 | 30.65 | 1.79 |
+| LibreSpeed (Go) · Chrome | 30/30 | 17.7 | 15.87 | 27.06 | 6.96 | 34.01 | 2.16 |
+| LibreSpeed (PHP) · Chrome | 30/30 | 17.8 | 15.78 | 27.73 | 7.29 | 34.50 | 2.21 |
+| LibreSpeed (Rust) · Chrome | 30/30 | 17.8 | 15.96 | 27.56 | 5.70 | 33.26 | 2.12 |
+| OpenSpeedTest · Chrome | 30/30 | 32.1 | 29.48 | 49.47 | 10.03 | 59.24 | 2.07 |
+| Graphite Meter · Firefox | 30/30 | 26.5 | 19.41 | 45.59 | 0.84 | 46.49 | 2.30 |
+| LibreSpeed (Go) · Firefox | 30/30 | 19.6 | 8.34 | 31.39 | 3.52 | 34.55 | 4.17 |
+| LibreSpeed (PHP) · Firefox | 30/30 | 19.8 | 8.68 | 31.35 | 3.40 | 34.78 | 4.25 |
+| LibreSpeed (Rust) · Firefox | 30/30 | 19.8 | 8.52 | 30.98 | 2.90 | 34.23 | 4.18 |
+| OpenSpeedTest · Firefox | 30/30 | 32.1 | 15.68 | 53.75 | 6.18 | 59.56 | 3.82 |
+
+**HTTP/1.1, no encryption, no limit**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 26.4 | 35.00 | 46.34 | 1.67 | 47.99 | 1.37 |
+| LibreSpeed (Go) · Chrome | 30/30 | 17.7 | 16.43 | 27.68 | 7.61 | 35.25 | 2.16 |
+| LibreSpeed (PHP) · Chrome | 30/30 | 17.7 | 16.14 | 27.80 | 7.93 | 35.82 | 2.23 |
+| LibreSpeed (Rust) · Chrome | 30/30 | 17.8 | 15.79 | 28.09 | 6.05 | 34.28 | 2.19 |
+| OpenSpeedTest · Chrome | 30/30 | 32.1 | 28.15 | 50.39 | 10.11 | 60.95 | 2.16 |
+| Graphite Meter · Firefox | 30/30 | 26.6 | 20.25 | 46.30 | 0.81 | 47.16 | 2.34 |
+| LibreSpeed (Go) · Firefox | 30/30 | 19.7 | 8.17 | 31.91 | 3.18 | 35.33 | 4.40 |
+| LibreSpeed (PHP) · Firefox | 30/30 | 20.0 | 8.10 | 32.13 | 3.32 | 35.32 | 4.44 |
+| LibreSpeed (Rust) · Firefox | 30/30 | 19.9 | 7.95 | 32.51 | 2.84 | 35.35 | 4.44 |
+| OpenSpeedTest · Firefox | 30/30 | 32.1 | 15.50 | 54.48 | 5.85 | 59.90 | 3.87 |
+
+**HTTP/2, TLS, 1 Gbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 17.0 | 1.51 | 12.57 | 4.20 | 16.90 | 11.19 |
+| LibreSpeed (Go) · Chrome | 30/30 | 18.1 | 1.30 | 11.04 | 3.29 | 14.53 | 11.05 |
+| OpenSpeedTest · Chrome | 30/30 | 32.4 | 3.36 | 23.71 | 8.51 | 31.52 | 9.33 |
+
+**HTTP/2, TLS, 10 Gbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 26.2 | 12.97 | 36.45 | 13.11 | 49.57 | 3.72 |
+| LibreSpeed (Go) · Chrome | 30/30 | 17.8 | 7.70 | 25.35 | 11.39 | 36.72 | 4.77 |
+| OpenSpeedTest · Chrome | 30/30 | 32.1 | 16.52 | 47.09 | 21.47 | 68.06 | 4.09 |
+
+**HTTP/1.1 behind nginx, nginx included, 1 Gbit/s line**
+
+| Tool | Tests | Length (s) | Link (GB) | Browser CPU (s) | Server CPU (s) | Both per test (CPU s) | Both per link GB (CPU s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Graphite Meter · Chrome | 30/30 | 17.4 | 1.60 | 15.58 | 4.33 | 20.90 | 13.06 |
+| LibreSpeed (PHP) · Chrome | 30/30 | 18.2 | 1.83 | 13.71 | 7.52 | 20.07 | 10.94 |
+| OpenSpeedTest · Chrome | 30/30 | 32.3 | 3.32 | 29.52 | 10.89 | 39.06 | 11.65 |
+| Graphite Meter · Firefox | 30/30 | 17.6 | 1.59 | 19.13 | 4.32 | 24.35 | 15.29 |
+| LibreSpeed (PHP) · Firefox | 30/30 | 17.8 | 1.64 | 15.63 | 5.63 | 21.50 | 13.82 |
+| OpenSpeedTest · Firefox | 30/30 | 32.3 | 3.25 | 36.95 | 10.43 | 46.56 | 14.10 |
+
 ### Graphite Meter without loaded latency
 
 Within each client, both profiles use the same server build, automatic connection settings, and transfer durations. The variant skips the app’s idle-latency stage and loaded probes. Each cell is **without loaded latency minus default** on the same VM and pass, summarized across VMs as median [middle 50%]. Total server CPU includes the skipped idle stage.

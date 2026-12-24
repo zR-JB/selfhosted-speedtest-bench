@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { analyse } from "./reference.js";
 import { quantile, readResults } from "./results.js";
-import { serverPhases } from "./testbed.js";
+import { counterTotal, serverPhases, serverUsage } from "./testbed.js";
 import { ToolTimeoutError, until } from "./driver/wait.js";
 
 test("quantile computes exact inclusive quartiles and handles empty input", () => {
@@ -131,8 +132,6 @@ test("serverPhases records what the shaper delivered per second, from the transf
   add(12, 10_000_000, 9_000_000);
   add(4, 0, 0);
   add(9, 5_000_000, 5_000_000);
-  // One unreadable counter is bridged from its neighbours.
-  samples[20][5] = null;
   const split = serverPhases(samples);
   assert.deepEqual(split.down.secondBytes, [90_000_000, 38_000_000]);
   assert.deepEqual(split.up.secondBytes, []);
@@ -164,4 +163,94 @@ test("driver wait.until distinguishes ToolTimeoutError from harness errors", asy
   const past = Date.now() - 1;
   await assert.rejects(() => until(fakePage, "false", past), (err) => !(err instanceof ToolTimeoutError));
   await assert.rejects(() => until(fakePage, "false", past, { toolTimeout: true }), ToolTimeoutError);
+});
+
+test("serverUsage has no total when a cgroup cannot be read or restarted", () => {
+  const side = (cpuUsec, memoryPeakBytes) => ({ cpuUsec, memoryPeakBytes });
+  const before = [side(1e6, 10), side(2e6, 20)];
+  const usage = (...after) => serverUsage(before, after);
+  assert.deepEqual(usage(side(3e6, 30), side(5e6, 40)), { serverCpuSeconds: 5, serverMemoryPeakBytes: 70 });
+  assert.deepEqual(usage(side(3e6, 30), side(NaN, NaN)), { serverCpuSeconds: null, serverMemoryPeakBytes: null });
+  assert.deepEqual(usage(side(9e6, 30), side(1e6, 40)), { serverCpuSeconds: null, serverMemoryPeakBytes: 70 });
+  assert.deepEqual(serverUsage([side(1e6, 10), side(NaN, NaN)], [side(3e6, 30), side(5e6, 40)]), { serverCpuSeconds: null, serverMemoryPeakBytes: 70 });
+});
+
+test("serverPhases keeps the transfer but not the CPU of a phase with an unreadable or restarted counter", () => {
+  const samples = (change) => {
+    const all = [];
+    for (let i = 0; i <= 40; i++) {
+      const down = Math.min(i, 20) * 1e7;
+      const up = Math.max(i - 20, 0) * 1e7;
+      all.push([i * 100, i * 1e4, 0, up, down, down, up]);
+    }
+    change(all);
+    return serverPhases(all);
+  };
+  const whole = samples(() => {});
+  const unread = samples((all) => { all[3][1] = all[3][2] = null; });
+  assert.ok(Number.isNaN(unread.down.cpuSeconds));
+  assert.deepEqual(unread.down.secondBytes, whole.down.secondBytes);
+  assert.equal(unread.down.bytes, whole.down.bytes);
+  assert.deepEqual(unread.up, whole.up);
+  assert.ok(Number.isNaN(samples((all) => { for (const sample of all.slice(30)) sample[1] -= 2.5e5; }).up.cpuSeconds));
+  const fell = samples((all) => all.forEach((sample, i) => { sample[2] = i * 5e4; if (i > 1) sample[1] -= 6e4; }));
+  assert.ok(Number.isNaN(fell.down.cpuSeconds) && fell.up.cpuSeconds > 0);
+  for (const lost of [[0], [10], [40], Array.from({ length: 41 }, (_, i) => i)])
+    assert.equal(samples((all) => { for (const i of lost) all[i][3] = all[i][4] = null; }), null);
+});
+
+test("counterTotal notices one counter that falls while the others grow", () => {
+  const total = counterTotal();
+  assert.deepEqual(total([[10, 10], [5, 5]]), [15, 15]);
+  assert.deepEqual(total([[2, 20], [50, 50]]), [null, null]);
+  assert.deepEqual(total([[3, 21], [51, 51]]), [54, 72]);
+  assert.deepEqual(total([[NaN, NaN], [52, 52]]), [null, null]);
+  assert.deepEqual(total([[1, 22], [53, 53]]), [null, null]);
+  assert.deepEqual(total([[2, 23], [54, 54]]), [56, 77]);
+});
+
+test("reports leave out missing server readings instead of counting them as 0", () => {
+  const tmp = mkdtempSync(join(os.tmpdir(), "sb-unit-"));
+  try {
+    mkdirSync(join(tmp, "runs"));
+    const phase = { bytes: 1e9, cpuSeconds: null, directionBytes: 1e9, milliseconds: 1000, steadyBytes: 0, steadyCpuSeconds: 0, secondBytes: [] };
+    writeFileSync(join(tmp, "manifest.json"), JSON.stringify({
+      pins: { tools: { openspeedtest: { name: "OpenSpeedTest", version: "1", reports: { quantity: "payload" } } }, browsers: {} },
+      host: { cpu: "test", cpus: 4, kernel: "test" }, blocks: [],
+    }));
+    writeFileSync(join(tmp, "runs", "a.json"), JSON.stringify({
+      tool: "openspeedtest", browser: "chrome", scenario: "unshaped", rep: 1, linkBytes: { down: 1e9, up: 1e9 },
+      reported: { outcome: "complete", downloadMbit: 1, uploadMbit: 1, browserCpuSeconds: 4 },
+      serverCpuSeconds: null, serverMemoryPeakBytes: null, serverPhases: { down: phase, up: phase, other: phase },
+    }));
+    const data = join(tmp, "data.json");
+    const print = (script) => execFileSync("node", [new URL(script, import.meta.url).pathname, tmp],
+      { encoding: "utf8", env: { ...process.env, SB_REPORT_DATA: data } }).split("\n").find((line) => line.startsWith("| OpenSpeedTest"));
+    assert.match(print("summarize.js"), /\| n\/a \| n\/a \| 2\.00 \|$/);
+    assert.match(print("phases.js"), /\| 1 \| n\/a \| n\/a \| n\/a \| n\/a \|/);
+    const [run] = JSON.parse(readFileSync(data, "utf8")).runs;
+    assert.ok(!("serverCpuSeconds" in run) && !("serverMemoryPeakBytes" in run) && !("cpuSeconds" in run.serverPhases.down));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("serverPhases gives no seconds for a direction whose shaper counter is missing or falls", () => {
+  const phases = (change = () => {}) => {
+    const [client, server] = [counterTotal(), counterTotal()];
+    return serverPhases(Array.from({ length: 141 }, (_, i) => {
+      const raw = { cpu: i * 1e4, down: Math.min(i, 70) * 1e7, up: Math.max(i - 70, 0) * 1e7 };
+      const link = [raw.up, raw.down];
+      change(raw, i);
+      return [i * 100, raw.cpu, raw.cpu, ...link, client([[0, raw.down]])[1], server([[0, raw.up]])[1]];
+    }));
+  };
+  const whole = phases();
+  assert.deepEqual(whole.down.secondBytes.slice(4, 6), [1e8, 1e8]);
+  const reset = phases((raw, i) => { if (i >= 45) raw.down -= 45e7; });
+  assert.deepEqual(reset, { ...whole, down: { ...whole.down, secondBytes: [] } });
+  assert.deepEqual(phases((raw, i) => { if (i >= 100) raw.up -= 30e7; }), { ...whole, up: { ...whole.up, secondBytes: [] } });
+  assert.deepEqual(phases((raw, i) => { if (i === 50) raw.down = NaN; }).down.secondBytes, []);
+  const unread = phases((raw, i) => { if (i === 50) raw.cpu = null; });
+  assert.deepEqual([unread.down.secondBytes, unread.down.bytes], [whole.down.secondBytes, whole.down.bytes]);
 });
