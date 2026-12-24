@@ -27,6 +27,9 @@
           "proxy_set_header X-Forwarded-Host $http_host;",
           "proxy_buffering off;",
           "proxy_request_buffering off;",
+          "proxy_buffer_size 128k;",
+          "proxy_buffers 4 128k;",
+          "client_body_buffer_size 128k;",
           "proxy_read_timeout 300s;",
           "proxy_send_timeout 300s;",
           "client_max_body_size 0;"
@@ -84,7 +87,7 @@
       "port": 8989,
       "env": {},
       "source": "https://github.com/librespeed/speedtest-go",
-      "quickStart": "Release binary with its bundled settings.toml (the project publishes no public image)",
+      "quickStart": "Release binary with its bundled settings.toml (the public image ghcr.io/librespeed/speedtest-go only has the development tag master, no releases)",
       "reports": {
         "quantity": "payload",
         "evidence": "web/assets/speedtest_worker.js at v1.1.6, embedded in the binary: overheadCompensationFactor (default 1.06) only multiplies the displayed rate (dlStatus, ulStatus); set to 1 with the documented setParameter (doc.md)"
