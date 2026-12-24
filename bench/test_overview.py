@@ -1,49 +1,93 @@
-"""When a tool may be named the clear leader. python3 bench/test_overview.py"""
+"""When a tool may be named the clear leader, and that stalled transfers stay visible. python3 bench/test_overview.py"""
 
+import math
 import unittest
 from collections import Counter, defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import charts
+import history
 import overview
 
 A, B, C = (("graphite-meter", "firefox"), ("librespeed", "firefox"), ("openspeedtest", "firefox"))
-SPEED = {A: 100, B: 80, C: 70}
-JOBS = [f"job-{number}" for number in range(15)]
+MODEL = next(iter(history.CPU_MODELS))
+FAST, NEAR = {A: 100, B: 80, C: 70}, {A: 100, B: 98, C: 97}
 
 
-def leaders(speeds, short=None, failed=()):
-    """short: the passes of a client that ended before the compared seconds. Returns the leader in speed and in agreement."""
+def view(values, short=None, failed=(), cpus=None):
+    """values: per client one value for every machine, or one per machine; iperf3 always reports 100.
+    short: the passes of a client that ended before the compared seconds."""
     cells, attempts = defaultdict(list), Counter()
-    for client, rate in speeds.items():
+    for client, value in {**values, overview.IPERF: 100}.items():
         for index in range(30):
             attempts["s", client] += 1
             if client not in failed:
-                seconds = [rate] * (5 if index in (short or {}).get(client, ()) else 6)
-                cells["s", client].append({"job": JOBS[index % 15], "rep": index // 15, "reported": {"downloadMbit": rate},
+                rate = value[index % 15] if isinstance(value, list) else value
+                seconds = [rate * 1e6 / 8] * (5 if index in (short or {}).get(client, ()) else 6)
+                cells["s", client].append({"job": index % 15, "rep": index // 15, "reported": {"downloadMbit": rate},
                                            "serverPhases": {"down": {"secondBytes": seconds}}})
-    view = overview.Overview([{"cells": cells, "attempts": attempts, "cpus": dict.fromkeys(JOBS, "cpu"), "day": "2026-12-24"}], 0, ".")
-    speed = overview.speed("down")
-    gap = lambda client: lambda row: row["reported"]["downloadMbit"] - 100 if speed(row) else None
-    return view.leader("s", [A, B, C], speed, "higher", False), view.closest("s", [A, B, C], gap)
+    run = {"cells": cells, "attempts": attempts, "cpus": dict.fromkeys(range(15), MODEL) | (cpus or {}), "day": "2026-12-24", "steered": True}
+    return overview.Overview([run], 0, ".")
 
 
-class Leader(unittest.TestCase):
+def fastest(*arguments, **options):
+    return view(*arguments, **options).leader("s", [A, B, C], overview.speed("down"), "higher", False)
+
+
+class ClearLead(unittest.TestCase):
     def test_coverage(self):
         for name, arguments, leader in (
-            ("complete", (SPEED,), A),
+            ("complete", (FAST,), A),
             ("a tool that never ran", ({A: 100, B: 80},), A),
             ("less than 5 % ahead", ({A: 100, B: 96, C: 70},), None),
-            ("rival without a value", (SPEED, {B: range(30)}), None),
-            ("rival with 19 of 30", (SPEED, {B: range(11)}), None),
-            ("rival that always failed", (SPEED, {}, [B]), None),
-            ("best without a value", (SPEED, {A: range(30)}), None),
-            ("27 of 30", (SPEED, {B: range(3)}), A),
-            ("26 passes in common", (SPEED, {A: (0, 1), B: (2, 3)}), None),
+            ("rival without a value", (FAST, {B: range(30)}), None),
+            ("rival with 19 of 30", (FAST, {B: range(11)}), None),
+            ("rival that always failed", (FAST, {}, [B]), None),
+            ("best without a value", (FAST, {A: range(30)}), None),
+            ("27 of 30", (FAST, {B: range(3)}), A),
+            ("26 passes in common", (FAST, {A: (0, 1), B: (2, 3)}), None),
         ):
             with self.subTest(name):
-                fast, close = leaders(*arguments)
-                self.assertEqual(fast, leader)
-                if name != "less than 5 % ahead":
-                    self.assertEqual(close, leader)
+                self.assertEqual(fastest(*arguments), leader)
+
+    def test_rivals_share_the_machines(self):
+        self.assertEqual(fastest({A: 100, B: [100] * 2 + [80] * 13, C: [100] * 2 + [70] * 13}), A)
+        self.assertIsNone(fastest({A: 100, B: [100] * 2 + [80] * 13, C: [70] * 13 + [100] * 2}))
+
+    def test_behind_on_one_cpu_model(self):
+        self.assertIsNone(fastest({A: 100, B: [110] + [80] * 14, C: 70}, cpus={0: "other"}))
+
+    def test_distance_from_iperf3(self):
+        close = lambda values, clients=(A, B, C), **options: view(values, **options).closest("s", clients, "downloadMbit")
+        self.assertEqual(close(NEAR), A)
+        self.assertEqual(close({A: [99.9, 100.1] * 7 + [100], B: 102, C: 98}), A)
+        self.assertIsNone(close({A: 99, B: 98.6}))
+        self.assertIsNone(close({A: [99] + [100] * 14, B: [99.5] + [98] * 14, C: 97}, cpus={0: "other"}))
+        tied = {A: [100] * 7 + [99] * 8, B: [99] * 7 + [98] * 6 + [99] * 2}
+        self.assertIsNone(close(tied, (A, B)))
+        self.assertIsNone(close(tied, (B, A)))
+
+
+class Stalls(unittest.TestCase):
+    def test_rival_stands_still(self):
+        self.assertEqual(fastest({A: 100, B: [0] + [80] * 14, C: 70}), A)
+        self.assertIsNone(fastest({A: 0, B: 0, C: 0}))
+
+    def test_model_mean(self):
+        stalled = view({A: [0] * 15})
+        self.assertEqual(history.standardised(stalled.runs, "s", A, overview.speed("down")), [0])
+
+    def test_log_scale(self):
+        cell = charts.Cell(0, [0, 0, 50], "0", False)
+        plot = charts.Dots("", "", [charts.Column("", log=True)], [(None, [("", A[0], [cell])])])
+        trace = charts.Traces("", "", [(A[0], "")], [("", [(A[0], [100, 0, 100])], [90, 90, 90])], slice(0, 1))
+        with TemporaryDirectory() as folder:
+            charts.figure(Path(folder) / "stall", [[plot], [trace]])
+            drawn = (Path(folder) / "stall-light.svg").read_text()
+        self.assertTrue(plot.clipped)
+        self.assertIn("◂ 2", drawn)
+        self.assertNotIn(str(math.nan), drawn)
 
 
 if __name__ == "__main__":

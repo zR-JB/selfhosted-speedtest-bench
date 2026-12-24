@@ -20,6 +20,10 @@ Cell = namedtuple("Cell", "value points text bold note", defaults=[""])
 Column = namedtuple("Column", "heading reference band floor log", defaults=[None, None, None, False])
 
 
+def _fits(column, value):
+    return value > 0 if column.log else column.floor is None or value >= column.floor
+
+
 def _ticks(low, high, count):
     rough = (high - low) / count
     power = 10 ** math.floor(math.log10(rough))
@@ -81,6 +85,8 @@ class Dots:
 
     def __init__(self, title, detail, columns, groups, foot=None):
         self.title, self.detail, self.columns, self.groups, self.foot = title, detail, columns, groups, foot
+        self.clipped = any(not _fits(column, point) for _, rows in groups for _, _, cells in rows
+                           for column, cell in zip(columns, cells, strict=True) if cell for point in cell.points)
         self.top = 92 if any(column.heading for column in columns) else 72
         self.height = self.top + sum(ROW * len(rows) + (28 if name else 6) for name, rows in groups) + 7 * (len(groups) - 1) + 38 + (24 if foot else 0)
 
@@ -112,17 +118,19 @@ class Dots:
         cells = [cell for _, _, cell in rows if cell]
         plot = wide - VALUE - (NOTE if any(cell.note for cell in cells) else 0)
         known = [value for cell in cells for value in (cell.value, *cell.points)] + [column.reference] * bool(column.reference) + list(column.band or ())
+        if column.log:
+            known = [value for value in known if value > 0] or [1]
         low, high = min(known), max(known)
         if column.log:
             low, high = math.log10(low * 0.8), math.log10(high * 1.15)
             ticks = [each * 10 ** power for power in range(math.floor(low), math.ceil(high)) for each in ((1, 3) if high - low > 1.2 else (1, 2, 5))
                      if low <= math.log10(each * 10 ** power) <= high]
         else:
-            low, high = max(min(low, 0), column.floor if column.floor is not None else -math.inf), max(high, 0)
+            low, high = max(min(low, 0), column.floor if column.floor is not None else -math.inf), max(high, 0) or 1
             low, high = low - (high - low) * 0.03 * (low < 0), high + (high - low) * 0.03
             ticks = _ticks(low, high * 1.08, plot // 42)
             high = max(high, ticks[-1])
-        at = lambda value: left + (max((math.log10(value) if column.log else value), low) - low) / (high - low) * plot
+        at = lambda value: left + (max((math.log10(value) if value > 0 else low) if column.log else value, low) - low) / (high - low) * plot
         signed = low < 0 and not column.log
         if column.band:
             for start, end in spans:
@@ -138,7 +146,7 @@ class Dots:
                 continue
             if not column.log and not signed:
                 canvas.box(left, middle - 7, max(at(cell.value) - left, 1), 14, tool, 2, 0.26)
-            inside = [point for point in cell.points if column.floor is None or point >= column.floor]
+            inside = [point for point in cell.points if _fits(column, point)]
             canvas.dots([(px, middle + lane * 0.8) for px, lane in _swarm(map(at, inside))], tool, 5, 0.62)
             if len(inside) < len(cell.points):
                 canvas.text(left + 2, middle + 4.5, f"◂ {len(cell.points) - len(inside)}", 12, tool, bold=True)
@@ -175,11 +183,11 @@ class Traces:
         low, high = math.log10(min(known) * 0.85), math.log10(max(known) * 1.15)
         length = max(len(line) for _, series, _ in self.columns for _, line in series)
         top, bottom = y + 122, y + self.height - 40
-        up = lambda value: bottom - (math.log10(value) - low) / (high - low) * (bottom - top)
+        up = lambda value: bottom - (math.log10(value) - low) / (high - low) * (bottom - top) if value else bottom
         for index, (heading, series, reference) in enumerate(self.columns):
             left, right = x + PAD + 32 + index * (wide + 34), x + PAD + wide + index * (wide + 34)
             along = lambda second: left + second / length * (right - left)
-            points = lambda line: [(along(second + 0.5), up(value)) for second, value in enumerate(line) if value]
+            points = lambda line: [(along(second + 0.5), up(value)) for second, value in enumerate(line)]
             canvas.text(left, top - 12, heading, 13, bold=True)
             canvas.box(along(self.window.start), top, along(self.window.stop) - along(self.window.start), bottom - top, "axis", 2, 0.22)
             canvas.text(along((self.window.start + self.window.stop) / 2), top + 15, "compared", 10.5, "soft", "middle")

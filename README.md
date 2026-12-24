@@ -7,7 +7,7 @@ Graphite Meter, LibreSpeed and OpenSpeedTest on the same machines, the same simu
 <!-- report-start -->
 **24.12.2026** · **5,490 tests** · 15 machines · Chrome 159 · Firefox 162 · [All tables](results/2026-12-24-ci-run-51492258296) · [Raw data](results/2026-12-24-ci-run-51492258296/measurements.json.gz) · [Workflow run](https://github.com/zR-JB/selfhosted-speedtest-bench/actions/runs/51492258296)
 
-A **clear lead** means at least 5 % better than every other tool on at least 13 of 15 machines, or 0.5 percentage points closer to iperf3.
+A **clear lead** means at least 5 % better than every other tool, or 0.5 percentage points closer to iperf3: overall, on at least 13 of 15 machines and behind on no CPU model.
 
 ## Speed
 
@@ -36,7 +36,7 @@ What the line delivered from second 4 to 6 of every transfer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/2026-12-24-ci-run-51492258296/agreement-dark.svg">
-  <img src="results/2026-12-24-ci-run-51492258296/agreement-light.svg" alt="Reported speed and latency. Reported speed on a 1 Gbit/s line, Chrome, Download: Graphite Meter 0.02, LibreSpeed Go 0.26, LibreSpeed PHP 0.26, LibreSpeed Rust 0.25, OpenSpeedTest 0.12. Reported speed on a 1 Gbit/s line, Chrome, Upload: Graphite Meter 0.10, LibreSpeed Go 0.51, LibreSpeed PHP 1.20, LibreSpeed Rust 0.57, OpenSpeedTest 0.46. Reported speed on a 1 Gbit/s line, Firefox, Download: Graphite Meter 0.04, LibreSpeed Go 2.24, LibreSpeed PHP 1.98, LibreSpeed Rust 2.20, OpenSpeedTest 0.19. Reported speed on a 1 Gbit/s line, Firefox, Upload: Graphite Meter 0.10 (clear lead), LibreSpeed Go 3.92, LibreSpeed PHP 4.54, LibreSpeed Rust 4.33, OpenSpeedTest 1.39. Upload with a long queue, Chrome: Graphite Meter 0.12 (clear lead), LibreSpeed Go 4.70, LibreSpeed PHP 1.69, LibreSpeed Rust 5.11, OpenSpeedTest 1.71. Upload with a long queue, Firefox: Graphite Meter 0.18 (clear lead), LibreSpeed Go 3.27, LibreSpeed PHP 3.23, LibreSpeed Rust 1.82, OpenSpeedTest 2.22. Idle latency, Chrome: Graphite Meter 0.0, LibreSpeed Go −0.1, LibreSpeed PHP +0.1, LibreSpeed Rust −0.1, OpenSpeedTest −0.1. Idle latency, Firefox: Graphite Meter −0.2, LibreSpeed Go +0.8, LibreSpeed PHP +1.3, LibreSpeed Rust +1.1, OpenSpeedTest 0.0" width="100%">
+  <img src="results/2026-12-24-ci-run-51492258296/agreement-light.svg" alt="Reported speed and latency. Reported speed on a 1 Gbit/s line, Chrome, Download: Graphite Meter 0.02, LibreSpeed Go 0.26, LibreSpeed PHP 0.26, LibreSpeed Rust 0.25, OpenSpeedTest 0.12. Reported speed on a 1 Gbit/s line, Chrome, Upload: Graphite Meter 0.10, LibreSpeed Go 0.51, LibreSpeed PHP 1.20, LibreSpeed Rust 0.57, OpenSpeedTest 0.46. Reported speed on a 1 Gbit/s line, Firefox, Download: Graphite Meter 0.04, LibreSpeed Go 2.24, LibreSpeed PHP 1.98, LibreSpeed Rust 2.20, OpenSpeedTest 0.19. Reported speed on a 1 Gbit/s line, Firefox, Upload: Graphite Meter 0.10 (clear lead), LibreSpeed Go 3.92, LibreSpeed PHP 4.54, LibreSpeed Rust 4.33, OpenSpeedTest 1.39. Upload with a long queue, Chrome: Graphite Meter 0.12, LibreSpeed Go 4.70, LibreSpeed PHP 1.69, LibreSpeed Rust 5.11, OpenSpeedTest 1.71. Upload with a long queue, Firefox: Graphite Meter 0.18, LibreSpeed Go 3.27, LibreSpeed PHP 3.23, LibreSpeed Rust 1.82, OpenSpeedTest 2.22. Idle latency, Chrome: Graphite Meter 0.0, LibreSpeed Go −0.1, LibreSpeed PHP +0.1, LibreSpeed Rust −0.1, OpenSpeedTest −0.1. Idle latency, Firefox: Graphite Meter −0.2, LibreSpeed Go +0.8, LibreSpeed PHP +1.3, LibreSpeed Rust +1.1, OpenSpeedTest 0.0" width="100%">
 </picture>
 
 ## Server CPU and memory
@@ -91,7 +91,7 @@ What the line delivered from second 4 to 6 of every transfer.
 ## Limits
 
 - The lines are simulated inside one machine. There is no network card, switch or Wi-Fi.
-- Every tool keeps its own defaults. More connections usually get more through a line that loses packets.
+- Every tool keeps its own defaults, except that OpenSpeedTest runs with `?clean`, which adds no overhead factor. More connections usually get more through a line that loses packets.
 - iperf3 runs on the same machine in the same pass, but not at the same moment.
 - Server CPU is the CPU time of the server's container. Kernel time for network interrupts is not counted.
 - The HTTP/2 rows change protocol and encryption together. HTTP/1.1 with TLS is not tested.

@@ -69,7 +69,7 @@ def gaps(run, scenario, client, field):
     """Difference from iperf3 in % for every test with an iperf3 value from the same machine and pass."""
     base = {(row["job"], row["rep"]): row["reported"].get(field) for row in run["cells"][scenario, ("iperf3", None)]}
     return {(row["job"], row["rep"]): 100 * (row["reported"][field] / reference - 1) for row in run["cells"][scenario, client]
-            if row["reported"].get(field) and (reference := base.get((row["job"], row["rep"])))}
+            if row["reported"].get(field) is not None and (reference := base.get((row["job"], row["rep"])))}
 
 
 def distance(run, scenario, client, field):
@@ -88,10 +88,13 @@ def by_cpu(run, scenario, client, metric):
 def standardised(runs, scenario, client, metric):
     """Geometric mean over CPU_MODELS for each run. A model the run did not get is filled in from how it compared with
     the run's other models, for the same client and measurement setup, in the remaining runs."""
-    logs = [{cpu: math.log(value) for cpu, value in by_cpu(run, scenario, client, metric).items() if cpu in CPU_MODELS}
-            for run in runs]
+    models = [{cpu: value for cpu, value in by_cpu(run, scenario, client, metric).items() if cpu in CPU_MODELS} for run in runs]
+    logs = [{cpu: math.log(value) for cpu, value in values.items() if value > 0} for values in models]
     result = []
-    for run, own in zip(runs, logs, strict=True):
+    for run, values, own in zip(runs, models, logs, strict=True):
+        if len(own) < len(values):
+            result.append(0)  # a stall on one model makes the geometric mean zero
+            continue
         filled = dict(own)
         for cpu in CPU_MODELS.keys() - own.keys():
             gaps = [other[cpu] + fmean(own[shared] - other[shared] for shared in own.keys() & other.keys())

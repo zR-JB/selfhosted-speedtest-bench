@@ -7,7 +7,7 @@
 | Speed | Bytes the shaper delivered from second 4 to 6 of each transfer, packet headers included. The same seconds for every tool. A transfer that ends earlier has no value, which is common for LibreSpeed at 160 ms ping. |
 | Typical value | The median of up to two passes on each machine, then the median over the machines. |
 | Typical value where the CPU is the limit | Speeds on the 10 Gbit/s line and without a limit, and CPU per GB: the median for each of five common CPU models, then their geometric mean. A run without one of the models gets an estimate from how that model compares in the other runs. |
-| Clear lead, bold | At least 5 % better than every other tool in the typical value and, on matched passes, on all but two machines, and not behind on any CPU model. For the difference from iperf3: at least 0.5 percentage points closer to 0, with the distance taken per pass. No lead is named unless the leader and every rival both have a value in at least nine tenths of the passes. Failed passes count as missing. iperf3 does not compete. |
+| Clear lead, bold | Better than every other tool by at least 5 % in the typical value and, on matched passes, on the same 13 of 15 machines (all but two), and not behind any of them on any CPU model. For the difference from iperf3 the margin is 0.5 percentage points, and all three checks use the difference without its sign. No lead is named unless the leader and every rival both have a value in at least nine tenths of the passes. Failed passes count as missing. iperf3 does not compete. |
 | Difference from iperf3 | The speed a tool reports against the speed iperf3 reports on the same machine in the same pass. The number is the median over all tests of the difference without its sign, so readings above and below iperf3 do not cancel out. Dots and marks keep the sign. iperf3 runs before or after the tool, not at the same moment. |
 | Idle latency | Reported latency minus the lowest of ten pings before the pass. |
 | Latency under load | Reported latency minus that ping and the median queue delay, which the bench samples every 100 ms. Only possible on the line with the fixed queue. |
@@ -21,7 +21,7 @@ before and after that day do not compare.
 
 ## Tools
 
-Exact versions, image digests and browser builds are in [`pins.json`](pins.json). Every tool keeps its own defaults.
+Exact versions, image digests and browser builds are in [`pins.json`](pins.json). Every tool keeps its own defaults, except that OpenSpeedTest runs with `?clean`.
 
 | Tool | Runs as | Connections down / up | Transfer length |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Exact versions, image digests and browser builds are in [`pins.json`](pins.json)
 | LibreSpeed PHP | Official image, classic page | 5 / 3 in Chrome, 6 / 3 in Firefox | Up to 15 s, stops early |
 | LibreSpeed Go | Release binary with its own `settings.toml` | 5 / 3 in Chrome, 6 / 3 in Firefox | Up to 15 s, stops early |
 | LibreSpeed Rust | Official image | 5 / 3 in Chrome, 6 / 3 in Firefox | Up to 15 s, stops early |
-| OpenSpeedTest | Official image, `?clean` so that it adds no overhead factor | 6 / 6 | 12 s |
+| OpenSpeedTest | Official image, `?clean` so that it adds no overhead factor to the speed it reports | 6 / 6 | 12 s |
 | Graphite Meter Terminal | Release binary against the Graphite Meter server | 6 / 6 on HTTP/1.1, 1 / 4 on HTTP/2, 1 / 1 on HTTP/3 | 10 s |
 | LibreSpeed CLI | Release binary against LibreSpeed PHP | 3 / 3 | 15 s |
 | iperf3 | Reference, one TCP receiver | 4 / 4 | 10 s after a 2 s start |
@@ -56,7 +56,7 @@ differ between tools. Server CPU and memory include nginx.
 - Client, shaper and server each have their own CPU cores on the four-core machines, including the cores that receive packets.
 - Browsers run with a window under Xvfb and a fresh profile per test.
 - Every machine runs all lines twice, the second time with the tools in reverse order.
-- A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows.
+- A pass is dropped if a CPU probe takes over 125 % of that machine's median, if the host takes over 5 % of the CPU time, or if iperf3 stays below 75 % of what the line allows on the lines without loss from 100 Mbit/s to 10 Gbit/s, behind nginx and with the long queue.
 - The bench runs monthly and when a pinned version changes. A [smoke test](.github/workflows/smoke.yml) runs first, and the report is [published automatically](.github/workflows/publish-report.yml).
 
 All lines are in [`scenarios.json`](scenarios.json), the code that starts and reads each tool is in [`bench/driver/adapters`](bench/driver/adapters).

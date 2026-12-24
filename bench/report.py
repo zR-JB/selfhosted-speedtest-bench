@@ -673,7 +673,7 @@ connections usually get more through on such a line, whatever the server.
 "Whole transfer" is the average speed on the line from start to end, measured by the bench without packet headers. A tool that
 leaves out the fast start reports less than that."""
 firefox_text = "Downloads in Firefox can start fast and get slower after a few seconds, and each test counts different seconds. " + (
-    f"The chart therefore shows what crossed the line from {SECONDS} of every download. The uploads are the reported speeds." if timed else
+    f"The charts therefore show what crossed the line from {SECONDS} of every transfer." if timed else
     "This run did not record what crossed the line in each second, so it does not rank them.")
 loss_tables = "\n\n".join(f"**{title}**\n\n{loss_table(scenario, digits)}" for title, scenario, digits in (
     ("0.1 % of packets lost, 1 Gbit/s line, Chrome", LIGHT_LOSS, 0), ("1 % of packets lost, 100 Mbit/s line, Chrome", LOSS, 1)))

@@ -1,5 +1,6 @@
 """The README: which figures show a run, and who leads clearly."""
 
+import math
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -71,49 +72,40 @@ class Overview:
         gaps = history.gaps(self.run, scenario, client, field)
         return lambda row: gaps.get((row["job"], row["rep"]))
 
-    def passes(self, scenario, clients, metric):
-        """The values per machine and pass of every client that ran, or None if there is nothing to compare or one has no value.
-        metric takes a client and gives its reader."""
-        cells = {client: {(row["job"], row["rep"]): value for row in self.run["cells"][scenario, client]
-                          if (value := metric(client)(row)) is not None} for client in clients if self.run["attempts"][scenario, client]}
-        return cells if len(cells) > 1 and all(cells.values()) else None
-
-    def ahead(self, scenario, cells, best, better):
-        """Whether `best` is better than every rival on all but two machines, by the median of their matched passes. Too few
-        matched passes make it false. Failed passes count as missing."""
-        for rival in cells.keys() - {best}:
-            gaps, matched = defaultdict(list), cells[best].keys() & cells[rival].keys()
-            if len(matched) < COVERED * max(self.run["attempts"][scenario, client] for client in (best, rival)):
-                return False
+    def clear(self, scenario, clients, metric, center, gain, margin):
+        """The client that beats every rival by `margin` overall and, on the same machine, on all but two machines, and trails on no
+        CPU model, or None. metric takes a client and gives its reader. Nobody leads unless the leader and each rival have values
+        for COVERED of the passes run. Failed passes count as missing."""
+        ran = {client: self.run["attempts"][scenario, client] for client in clients if self.run["attempts"][scenario, client]}
+        values = {client: {(row["job"], row["rep"]): value for row in self.run["cells"][scenario, client]
+                           if (value := metric(client)(row)) is not None} for client in ran}
+        if len(ran) < 2 or not all(values.values()):
+            return None
+        center = {client: center(client) for client in ran}
+        best = max(ran, key=lambda client: sum(gain(center[client], other) >= 0 for other in center.values()))
+        models = {client: history.by_cpu(self.run, scenario, client, metric(client)) for client in ran}
+        machines = set(self.run["cpus"])
+        for rival in ran.keys() - {best}:
+            gains, matched = defaultdict(list), values[best].keys() & values[rival].keys()
+            if (len(matched) < COVERED * max(ran[best], ran[rival]) or gain(center[best], center[rival]) < margin
+                    or any(gain(value, models[rival].get(cpu, value)) < 0 for cpu, value in models[best].items())):
+                return None
             for each in matched:
-                gaps[each[0]].append(better(cells[best][each], cells[rival][each]))
-            if sum(median(machine) >= 0 for machine in gaps.values()) < self.machines - 2:
-                return False
-        return True
+                gains[each[0]].append(gain(values[best][each], values[rival][each]))
+            machines &= {machine for machine, passes in gains.items() if median(passes) >= margin}
+        return best if len(machines) >= self.machines - 2 else None
 
     def leader(self, scenario, clients, metric, better, corrected):
-        """The client that beats every rival by LEAD, overall and on matched passes, and trails on no CPU model, or None."""
-        cells = self.passes(scenario, clients, lambda client: metric)
-        if not cells:
-            return None
         sign = 1 if better == "higher" else -1
-        center = {client: self.typical(scenario, client, metric, corrected) for client in cells}
-        best = max(center, key=lambda client: sign * center[client])
-        models = {client: history.by_cpu(self.run, scenario, client, metric) for client in cells}
-        clear = all(sign * (center[best] / center[rival] - 1) >= LEAD
-                    and all(sign * (value - models[rival].get(cpu, value)) >= 0 for cpu, value in models[best].items())
-                    for rival in cells.keys() - {best})
-        return best if clear and self.ahead(scenario, cells, best, lambda own, other: sign * (own / other - 1) - LEAD) else None
+        gain = lambda own, other: sign * (own / other - 1 if other else math.inf if own else 0)
+        return self.clear(scenario, clients, lambda client: metric, lambda client: self.typical(scenario, client, metric, corrected), gain, LEAD)
 
-    def closest(self, scenario, clients, metric):
-        """The client whose distance from zero is CLOSER percentage points smaller than every rival's, or None. The distance is
-        taken per pass, so that readings above and below zero do not cancel out."""
-        cells = self.passes(scenario, clients, metric)
-        if not cells:
-            return None
-        cells = {client: {each: abs(gap) for each, gap in values.items()} for client, values in cells.items()}
-        best = min(cells, key=lambda client: median(cells[client].values()))
-        return best if self.ahead(scenario, cells, best, lambda own, other: other - own - CLOSER) else None
+    def closest(self, scenario, clients, field):
+        """The clear leader by distance from iperf3. The sign is dropped per test, so that readings above and below do not cancel out."""
+        def size(client):
+            gap = self.against_iperf(scenario, client, field)
+            return lambda row: None if gap(row) is None else abs(gap(row))
+        return self.clear(scenario, clients, size, lambda client: history.distance(self.run, scenario, client, field), lambda own, other: other - own, CLOSER)
 
     def number(self, value, digits, signed=False):
         text = f"{value:{'+' if signed else ''},.{digits}f}"
@@ -180,7 +172,7 @@ def agreement(view, title, detail, scenario, fields, floor):
             if not gaps:
                 return None
             return charts.Cell(view.typical(scenario, client, metric(client), False), list(view.vms(scenario, client, metric(client)).values()),
-                               view.number(history.distance(view.run, scenario, client, field), 2), client == view.closest(scenario, clients, metric),
+                               view.number(history.distance(view.run, scenario, client, field), 2), client == view.closest(scenario, clients, field),
                                f"{sum(abs(gap) <= 1 for gap in gaps)}/{len(gaps)}")
         return read
     return charts.Dots(title, detail, [charts.Column(heading, band=(-1, 1), floor=floor) for heading, _ in fields], table(BROWSERS, [reader(field) for _, field in fields]),
@@ -214,7 +206,8 @@ def build(runs, position, folder):
     view = Overview(runs, position, folder)
 
     def figure(stem, name, rows, *key):
-        charts.figure(view.folder / stem, rows, [(kind, KEY[kind]) for kind in key])
+        clipped = any(isinstance(card, charts.Dots) and card.clipped for row in rows for card in row)
+        charts.figure(view.folder / stem, rows, [(kind, label) for kind, label in KEY.items() if kind in key or kind == "below" and clipped])
         values = []
         for card in (card for row in rows for card in row if isinstance(card, charts.Dots)):
             for group, lines in card.groups:
@@ -246,7 +239,7 @@ def build(runs, position, folder):
     figure("agreement", "Reported speed and latency", [
         [agreement(view, "Reported speed on a 1 Gbit/s line", "Difference from iperf3 on the same machine and in the same pass in %, closer to 0 is better", GIGABIT, both, -8)],
         [agreement(view, "Upload with a long queue", "30 Mbit/s line, difference from iperf3 in %", "bufferbloat-300-30", (("", "uploadMbit"),), -8), latency(view)]],
-        *marks, "band", "below", "lead")
+        *marks, "band", "lead")
     gb = [(f"{way}, CPU s per GB", server_cpu(direction), 2, True) for way, direction in WAYS]
     encrypted = {(f"{tool}-h2", "chrome"): label for tool, label in TOOLS.items()}
     figure("server", "Server CPU and memory", [
@@ -296,7 +289,7 @@ def readme(view, provenance, tests):
     repo = "https://github.com/zR-JB/selfhosted-speedtest-bench"
     return f"""**{day}** · **{tests:,} tests** · {view.machines} machines · {browsers} · [All tables]({folder}) · [Raw data]({folder}/measurements.json.gz) · [Workflow run]({repo}/actions/runs/{view.run["id"]})
 
-A **clear lead** means at least 5 % better than every other tool on at least {view.machines - 2} of {view.machines} machines, or 0.5 percentage points closer to iperf3.
+A **clear lead** means at least 5 % better than every other tool, or 0.5 percentage points closer to iperf3: overall, on at least {view.machines - 2} of {view.machines} machines and behind on no CPU model.
 
 ## Speed
 
