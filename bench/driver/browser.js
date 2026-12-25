@@ -1,5 +1,4 @@
-// The smallest browser control both engines share: navigate, evaluate, screenshot. No network domain is enabled and
-// no request is intercepted, so the browser's traffic is exactly what the tool's page produces.
+// Navigate and read results without Network instrumentation or interception.
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -60,6 +59,11 @@ function connect(url) {
 const wrap = (expression) => `(async () => JSON.stringify(await (${expression})))()`;
 
 async function chrome(binary, profile, extraArgs) {
+  // The profile sign-in prompt animates away about 20 s into a fresh browser, during some tools' transfers.
+  mkdirSync(`${profile}/Default`, { recursive: true });
+  writeFileSync(`${profile}/Default/Preferences`, JSON.stringify({
+    signin: { allowed: false, allowed_on_next_startup: false },
+  }), { flag: "wx" });
   const { child } = await launchProcess(
     binary,
     [
